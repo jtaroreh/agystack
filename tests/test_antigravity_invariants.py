@@ -444,17 +444,59 @@ class TestAntigravityInvariants(unittest.TestCase):
             self.assertIn(token, statechart_skill, f"skills/statechart/SKILL.md missing statechart token {token!r}")
 
         statechart_render = _read_repo_file("skills/statechart/references/render.md")
-        for token in (
+        self.assertIn(
             "flowchart TD",
-            ".pele .sorry",
-            ".pele .axiom",
-            ".pele .doubtPath",
-        ):
-            self.assertIn(
-                token,
-                statechart_render,
-                f"skills/statechart/references/render.md missing Lean 4 Pele class {token!r}",
+            statechart_render,
+            "skills/statechart/references/render.md missing flowchart TD",
+        )
+        css_match = re.search(r"```css\n(.*?)```", statechart_render, re.DOTALL)
+        self.assertIsNotNone(css_match, "skills/statechart/references/render.md missing css block")
+        css_block = css_match.group(1)
+        dark_marker = "@media (prefers-color-scheme: dark)"
+        self.assertIn(dark_marker, css_block, "skills/statechart/references/render.md missing dark media block")
+        light_css, dark_css = css_block.split(dark_marker, 1)
+        lean_classes = (
+            "target",
+            "goalRoot",
+            "subRoot",
+            "termRoot",
+            "closed",
+            "sorry",
+            "error",
+            "open",
+            "axiom",
+            "native",
+            "restsOn",
+            "doubtPath",
+            "folded",
+            "stub",
+            "note",
+        )
+        for cls in lean_classes:
+            selector_re = rf"\.pele \.{cls}\b"
+            self.assertRegex(
+                light_css,
+                selector_re,
+                f"skills/statechart/references/render.md light CSS missing Lean class .{cls}",
             )
+            self.assertRegex(
+                dark_css,
+                selector_re,
+                f"skills/statechart/references/render.md dark CSS missing Lean class .{cls}",
+            )
+
+        makefile = _read_repo_file("Makefile")
+        statechart_target_match = re.search(
+            r"^test-statechart:\s*\n((?:\t.*\n?)+)",
+            makefile,
+            re.MULTILINE,
+        )
+        self.assertIsNotNone(statechart_target_match, "Makefile missing test-statechart target")
+        self.assertIn(
+            "NODE_OPTIONS=--disable-warning=ExperimentalWarning",
+            statechart_target_match.group(1),
+            "Makefile test-statechart target must set NODE_OPTIONS=--disable-warning=ExperimentalWarning",
+        )
 
         package_script = _read_repo_file("scripts/package-plugin.sh")
         required_match = re.search(r"required\s*=\s*\[(.*?)\]", package_script, re.DOTALL)
