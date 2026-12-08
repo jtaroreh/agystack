@@ -1,16 +1,18 @@
 # Export a standalone SVG
 
-Antigravity renders `stateDiagram-v2` blocks natively inside `<appDataDir>/brain/<conversation-id>/statechart_<slug>.md`. Use this workflow only when the user asks for a standalone SVG file or a large chart is easier to inspect outside inline text.
+Antigravity renders `stateDiagram-v2` and `flowchart TD` blocks natively inside `<appDataDir>/brain/<conversation-id>/statechart_<slug>.md`. Use this workflow only when the operator asks for a standalone SVG file or a chart is too large to read as text.
 
-Render each `.mmd` file with the npm package `pele@1.9.0`. Install Pele once, outside the repo. Write each SVG next to its `.mmd` file with the same stem, then copy any SVG you want to embed into `<appDataDir>/brain/<conversation-id>/` before referencing it in an Antigravity artifact. The API is documented at https://pele.run/api. Pass `{ limit: 1_000_000, outputLimit: 8_000_000, maxEdges: 10_000 }` to `render`, because Pele's defaults are smaller than a 500-state chart can grow. When Pele throws a `PeleError`, surface the Mermaid text and the error.
+Install the npm package `pele@1.9.0` once outside the repo. Use Pele to render each `.mmd` file you show, write each SVG beside its `.mmd` file with the same base name, and copy any SVG you want to embed into `<appDataDir>/brain/<conversation-id>/` before referencing it in an Antigravity artifact. Give each SVG to the operator. See the [Pele API](https://pele.run/api). Pass `{ limit: 1_000_000, outputLimit: 8_000_000, maxEdges: 10_000 }` to `render`, because Pele's defaults are too small for a 500-state chart. When Pele throws a `PeleError`, show the operator the Mermaid text and the error.
 
 ## Colors
 
-Pele ignores Mermaid `theme` and `themeVariables`. Set its `--pele-*` CSS variables on `.pele` (documented at https://pele.run/theming). `scripts/statechart` assigns each state its group color class (`class sN teal`) and bug marks (`class sN breaks`, `class sN mayBreak`, `class sN bugPath`, and `class sN repeats`).
+Pele ignores Mermaid `theme` and `themeVariables`. Set `--pele-*` CSS variables on `.pele`, as listed in the [Pele theming reference](https://pele.run/theming).
 
-`chart.mmd` includes `classDef` rules for `breaks` and `mayBreak` so standard Mermaid viewers show bug marks natively, while group colors, `bugPath`, and `repeats` have no `classDef`. Because Pele writes `classDef` rules as inline `style` attributes that override normal CSS, the mark rules below use `!important` so dark themes stay readable. Put mark rules after group colors so bug marks take precedence.
+For TLA+ `stateDiagram-v2` charts, each state gets its group color class, such as `class sN teal`. Bad states get `breaks` or `mayBreak`, shortest bug paths get `bugPath`, and states repeated forever by a `PROPERTY` counterexample get `repeats`. Only `breaks` and `mayBreak` have `classDef` lines in the `.mmd` file.
 
-Prepend this `<style>` block inside each exported SVG so it adapts to light and dark viewers:
+For Lean 4 `flowchart TD` charts, `lemmas.mmd` and `proof.mmd` emit `classDef` and `class` lines for `target`, `goalRoot`, `subRoot`, `termRoot`, `closed`, `sorry`, `error`, `open`, `axiom`, `native`, `restsOn`, `doubtPath`, `folded`, `stub`, and `note`. Flowchart nodes render as `rect`, `polygon`, or `circle`, so the CSS rules below match all three.
+
+Pele writes `classDef` colors as inline `style` attributes, which take precedence over normal CSS rules. The mark rules below use `!important` so dark mode overrides those inline colors, and come after group colors so marks show over them. Put this `<style>` block first inside the root `<svg>` element so the SVG is valid XML and follows the viewer's light or dark theme.
 
 ```css
 .pele {
@@ -54,6 +56,79 @@ Prepend this `<style>` block inside each exported SVG so it adapts to light and 
   stroke-width: 2.5px !important;
   stroke-dasharray: 6 3;
 }
+.pele .target rect, .pele .target polygon, .pele .target circle {
+  fill: #e8f2ff !important;
+  stroke: #1680f3 !important;
+  stroke-width: 2.5px !important;
+}
+.pele .target text { fill: #0d4ea6 !important; }
+.pele .goalRoot rect, .pele .goalRoot polygon, .pele .goalRoot circle {
+  fill: #e8f2ff !important;
+  stroke: #1680f3 !important;
+  stroke-width: 2px !important;
+}
+.pele .goalRoot text { fill: #0d4ea6 !important; }
+.pele .subRoot rect, .pele .subRoot polygon, .pele .subRoot circle {
+  fill: #eef2ff !important;
+  stroke: #6366f1 !important;
+  stroke-width: 2px !important;
+}
+.pele .subRoot text { fill: #3730a3 !important; }
+.pele .termRoot rect, .pele .termRoot polygon, .pele .termRoot circle {
+  fill: #f0fdfa !important;
+  stroke: #0d9488 !important;
+  stroke-width: 2px !important;
+}
+.pele .termRoot text { fill: #115e59 !important; }
+.pele .closed rect, .pele .closed polygon, .pele .closed circle {
+  fill: #e9f7ef !important;
+  stroke: #229954 !important;
+  stroke-width: 1.5px !important;
+}
+.pele .closed text { fill: #145a32 !important; }
+.pele .folded rect, .pele .folded polygon, .pele .folded circle {
+  fill: #f3ecff !important;
+  stroke: #8b5cf6 !important;
+  stroke-width: 1.5px !important;
+}
+.pele .folded text { fill: #5b21b6 !important; }
+.pele .stub rect, .pele .stub polygon, .pele .stub circle {
+  fill: #f4f4f5 !important;
+  stroke: #71717a !important;
+  stroke-width: 1.5px !important;
+  stroke-dasharray: 5 3;
+}
+.pele .stub text { fill: #52525b !important; }
+.pele .note rect, .pele .note polygon, .pele .note circle {
+  fill: #fafafa !important;
+  stroke: #d4d4d8 !important;
+  stroke-width: 1px !important;
+}
+.pele .note text { fill: #52525b !important; }
+.pele .doubtPath rect, .pele .doubtPath polygon, .pele .doubtPath circle {
+  stroke: #e72e3b !important;
+  stroke-width: 2.5px !important;
+}
+.pele .open rect, .pele .open polygon, .pele .open circle,
+.pele .axiom rect, .pele .axiom polygon, .pele .axiom circle,
+.pele .restsOn rect, .pele .restsOn polygon, .pele .restsOn circle {
+  fill: #fff3e6 !important;
+  stroke: #e8730c !important;
+  stroke-width: 2.5px !important;
+}
+.pele .open text, .pele .axiom text, .pele .restsOn text {
+  fill: #b85a06 !important;
+}
+.pele .sorry rect, .pele .sorry polygon, .pele .sorry circle,
+.pele .error rect, .pele .error polygon, .pele .error circle,
+.pele .native rect, .pele .native polygon, .pele .native circle {
+  fill: #ffecee !important;
+  stroke: #e72e3b !important;
+  stroke-width: 2.5px !important;
+}
+.pele .sorry text, .pele .error text, .pele .native text {
+  fill: #cd2834 !important;
+}
 @media (prefers-color-scheme: dark) {
   .pele {
     --pele-bg: #1f1f1f;
@@ -90,6 +165,67 @@ Prepend this `<style>` block inside each exported SVG so it adapts to light and 
   }
   .pele .repeats rect {
     stroke: #9a3fcf !important;
+  }
+  .pele .target rect, .pele .target polygon, .pele .target circle {
+    fill: #172d47 !important;
+    stroke: #4c9aff !important;
+  }
+  .pele .target text { fill: #9cc9ff !important; }
+  .pele .goalRoot rect, .pele .goalRoot polygon, .pele .goalRoot circle {
+    fill: #172d47 !important;
+    stroke: #4c9aff !important;
+  }
+  .pele .goalRoot text { fill: #9cc9ff !important; }
+  .pele .subRoot rect, .pele .subRoot polygon, .pele .subRoot circle {
+    fill: #1e1b4b !important;
+    stroke: #818cf8 !important;
+  }
+  .pele .subRoot text { fill: #c7d2fe !important; }
+  .pele .termRoot rect, .pele .termRoot polygon, .pele .termRoot circle {
+    fill: #134e4a !important;
+    stroke: #2dd4bf !important;
+  }
+  .pele .termRoot text { fill: #99f6e4 !important; }
+  .pele .closed rect, .pele .closed polygon, .pele .closed circle {
+    fill: #153323 !important;
+    stroke: #34d399 !important;
+  }
+  .pele .closed text { fill: #86efac !important; }
+  .pele .folded rect, .pele .folded polygon, .pele .folded circle {
+    fill: #2c1f4a !important;
+    stroke: #a78bfa !important;
+  }
+  .pele .folded text { fill: #ddd6fe !important; }
+  .pele .stub rect, .pele .stub polygon, .pele .stub circle {
+    fill: #27272a !important;
+    stroke: #a1a1aa !important;
+  }
+  .pele .stub text { fill: #d4d4d8 !important; }
+  .pele .note rect, .pele .note polygon, .pele .note circle {
+    fill: #262626 !important;
+    stroke: #52525b !important;
+  }
+  .pele .note text { fill: #d4d4d8 !important; }
+  .pele .doubtPath rect, .pele .doubtPath polygon, .pele .doubtPath circle {
+    stroke: #cf2b35 !important;
+  }
+  .pele .open rect, .pele .open polygon, .pele .open circle,
+  .pele .axiom rect, .pele .axiom polygon, .pele .axiom circle,
+  .pele .restsOn rect, .pele .restsOn polygon, .pele .restsOn circle {
+    fill: #2e2619 !important;
+    stroke: #d0700f !important;
+  }
+  .pele .open text, .pele .axiom text, .pele .restsOn text {
+    fill: #ffa257 !important;
+  }
+  .pele .sorry rect, .pele .sorry polygon, .pele .sorry circle,
+  .pele .error rect, .pele .error polygon, .pele .error circle,
+  .pele .native rect, .pele .native polygon, .pele .native circle {
+    fill: #2e2021 !important;
+    stroke: #cf2b35 !important;
+  }
+  .pele .sorry text, .pele .error text, .pele .native text {
+    fill: #ff6463 !important;
   }
 }
 ```

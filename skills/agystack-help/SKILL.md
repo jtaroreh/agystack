@@ -107,7 +107,7 @@ The default answer for multi-step engineering work is `/agystack` or `/poteto-mo
 | Bring a `verify-<app>` skill and feature map back in sync with the app | [`/maintain-verification-skill`](../maintain-verification-skill/SKILL.md) |
 | Formally verify concurrency, consensus, state machines, or critical parsers | [`/create-formal-verification-skill`](../create-formal-verification-skill/SKILL.md) |
 | Sync a formal verification model or harness after code changes and separate drift from bugs | [`/maintain-formal-verification-skill`](../maintain-formal-verification-skill/SKILL.md) |
-| Verify a TLA+ state model into a Mermaid chart with bug paths, or draft a labeled sketch | [`/statechart`](../statechart/SKILL.md) |
+| Verify a TLA+ state model or Lean 4 proof into Mermaid charts with bug paths or unproven gaps, or draft a labeled sketch | [`/statechart`](../statechart/SKILL.md) |
 | Vet a speedup, latency, or benchmark number against the seven verification questions | [`/benchmark-checklist`](../benchmark-checklist/SKILL.md) |
 | Drive iterative edits against a `--verify` command until exit code `0` | [`/loop`](../loop/SKILL.md) |
 | Design a bespoke auditable playbook for large or cross-cutting work | [`/figure-it-out`](../figure-it-out/SKILL.md) |

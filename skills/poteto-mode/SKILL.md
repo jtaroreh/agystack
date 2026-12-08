@@ -36,7 +36,7 @@ Remaining triggers:
 - Before commit → the **deslop** skill (`/deslop`). Strips defensive bloat, dead code, and AI tells from diffs.
 - Before review → the **no-comments** skill (`/no-comments`).
 - Shipping UI / IDE / CLI → the matching verification method. Web/browser UIs use `browser_subagent` / Chrome DevTools MCP; CLIs/TUIs use `run_command` / `manage_task` or a project-local verify skill (`/create-verification-skill`). For bug fixes, reproduce first on the same surface yourself; hand to the user only under the narrow Bug fix step 1 exception.
-- Formal verification or state modeling → check code drift with [`/maintain-formal-verification-skill`](../maintain-formal-verification-skill/SKILL.md), and verify or extract state models with Mode 1 TLC [`/statechart`](../statechart/SKILL.md).
+- Formal verification or state modeling → check code drift with [`/maintain-formal-verification-skill`](../maintain-formal-verification-skill/SKILL.md), and verify TLA+ state models or Lean 4 proofs with Mode 1 [`/statechart`](../statechart/SKILL.md).
 - Any PR-status request → `playbooks/babysit.md` ("babysit this", "get it green", "address the bugbot comments", "check on PR X"). Never triggered by opening a PR. Declare mode before polling per step 1.
 - Asked to land or ship a green stack → the **Shipping** playbook (`playbooks/shipping.md`). Green is not safe. Nothing gets armed before an independent per-PR verdict, and only the contiguous verified run from the root lands.
 - Bugbot or the agentic security review commented → skeptical posture. They catch real bugs and also file non-issues and nitpicks, so assess each on its merits and dismiss noise with a concrete reason instead of churning code. Triage fix / dismiss / ask per `references/bugbot-triage.md`.

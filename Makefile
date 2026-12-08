@@ -5,7 +5,7 @@ test:
 	cd skills/poteto-mode/scripts && bun test
 
 test-statechart:
-	node --test skills/statechart/scripts/test/pipeline.test.ts skills/statechart/scripts/test/messages.test.ts skills/statechart/scripts/test/chart.test.ts skills/statechart/scripts/test/cli.test.ts
+	node --disable-warning=ExperimentalWarning --test skills/statechart/scripts/test/pipeline.test.ts skills/statechart/scripts/test/messages.test.ts skills/statechart/scripts/test/chart.test.ts skills/statechart/scripts/test/cli.test.ts skills/statechart/scripts/test/lean-deps.test.ts skills/statechart/scripts/test/lean-steps.test.ts skills/statechart/scripts/test/lean-view.test.ts skills/statechart/scripts/test/lean-cli.test.ts
 
 lint:
 	uv run ruff check .

@@ -235,7 +235,7 @@ Or trigger `/cloud-swarm` right in chat:
 | [`/unslop`](./skills/unslop/SKILL.md) | you're cleaning up writing. removes AI tells. |
 | [`/bro`](./skills/bro/SKILL.md) | you want the last message restated in plain human language, no jargon. |
 | [`/technical-writing`](./skills/technical-writing/SKILL.md) | layered doc standard (Diátaxis + Google developer style + STE + Global English) for docs, RFCs, readmes, PR descriptions, commit messages. |
-| [`/statechart`](./skills/statechart/SKILL.md) | you want to model system states, transitions, invariants, and failure modes as native Mermaid diagrams. |
+| [`/statechart`](./skills/statechart/SKILL.md) | you want to check a TLA+ state model or Lean 4 proof and draw it as Mermaid diagrams with shortest bug paths or unproven gaps, or draft a labeled design sketch. |
 | [`/sharpen`](./skills/sharpen/SKILL.md) | you want a deeper version of a prompt rebuilt around raw inputs, expert methods, external checks, and prototyping empirical choices. |
 
 </details>
