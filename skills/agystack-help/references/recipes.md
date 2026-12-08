@@ -35,6 +35,7 @@ Swap in real paths, skills, and finish checks. Informal wording works.
 ## Review and ship
 
 - `/interrogate the whole branch, but skeptically. don't change anything yet. no nitpicks unless it's a real bug or regression.` Read the `Dismissed` bucket in `adversarial_review.md` too.
+- `/no-prose <dir or repo>` audits agent-facing markdown, encodes enforceable rules in code and lints, and prunes the rest by blinded ablation.
 - `/create-formal-verification-skill prove <property> holds in <module>, even when <steps> interleave or retry.` After merges or refactors in covered code, run `/maintain-formal-verification-skill`.
 - `/statechart what the user sees when <flow>.` For a Lean 4 proof, use `/statechart <file>.lean <theorem> in plain english.`
 - `/benchmark-checklist vet the speedup before it goes in the pr description.`

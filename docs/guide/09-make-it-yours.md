@@ -1,6 +1,6 @@
 # Make it yours
 
-poteto-mode is one person's style. The machinery underneath (playbooks, routing, model roles) works just as well wearing yours. This page covers generating a personal mode, capturing lessons from a session, fixing the repo so agents stop repeating mistakes, authoring a focused skill, and testing a skill change before you trust it.
+poteto-mode is one person's style. The machinery underneath (playbooks, routing, model roles) works just as well wearing yours. This page covers generating a personal mode, capturing lessons from a session, fixing the repo so agents stop repeating mistakes, pruning agent-facing prose, authoring a focused skill, and testing a skill change before you trust it.
 
 Start smaller than you think. You do not need many skills on day one, or even this whole plugin. Prompt plainly, watch where agents fail, and add a skill or a check when the same failure shows up twice.
 
@@ -47,6 +47,16 @@ Human review is not on the list. A reviewer catching the same mistake on every P
 
 It reads recent commits, reverts, review comments, `rules/AGENTS.md`, and workaround comments, then groups repeated failures into classes (a class counts once it happens twice). It fixes the top classes one commit each at the highest level that works, proves each new check fails on a real past mistake, and maintains a rule-to-enforcer table so unenforced rules stand out immediately. Run `/correct` with no arguments to surface repeated mistake classes from repo history on its own. `/reflect` improves skills from one session, while `/correct` changes the repo so a mistake class cannot return.
 
+## Prune agent-facing prose with `/no-prose`
+
+```text
+/no-prose
+```
+
+[`/no-prose`](../../skills/no-prose/SKILL.md) audits unstructured agent-facing markdown in scope, including `AGENTS.md`, `CLAUDE.md`, `rules/**`, `.agents/rules/**`, `.agents/skills/**`, `~/.gemini/config/skills/**`, and architecture docs. It encodes mechanically enforceable claims as code, types, lints, or tests, and deletes claims that code or existing checks already enforce. If prose survives, it runs a 3-arm blinded ablation following the [Eval playbook](../../skills/poteto-mode/playbooks/eval.md) and deletes text that misses the pre-registered prune bar.
+
+`/correct` and `/no-prose` split the work. `/correct` starts from recurring agent mistakes and encodes fixes. `/no-prose` audits existing docs, rules, and skills top-down and deletes prose that fails blinded ablation.
+
 ## Author a focused skill
 
 When you already know the workflow you want to capture, ask the mode to draft it.
@@ -71,7 +81,7 @@ Skills are not the only prose you ship. For docs, RFCs, readmes, PR descriptions
 
 ## Test a skill change blind
 
-A skill edit affects every future session, so test it like an experiment. The same goes for adopting someone else's skill; check that it improves agent behavior on your real tasks before keeping it.
+A skill edit affects every future session, so test it like an experiment. The same goes for adopting someone else's skill. Check that it improves agent behavior on your real tasks before keeping it.
 
 ```text
 /poteto-mode run the eval playbook on this skill change. same task for both variants, candidates stay blind.
@@ -83,9 +93,9 @@ When a skill keeps missing something you know it should catch, update and test i
 /poteto-mode update the review skill so it flags missing migrations, and eval the change.
 ```
 
-Asking for the eval up front prevents overfitting to a single bad chat. The [Eval playbook](../../skills/poteto-mode/playbooks/eval.md) is built around the observer effect. An agent that knows it is being evaluated behaves differently. Candidate subagents receive an organic task in sanitized directories, never see the words `"eval"` or `"candidate"`, and never know about sibling candidates. One judge scores all outputs under neutral labels, grading chain-following from files actually read rather than self-reports.
+Asking for the eval up front prevents overfitting to a single bad chat. The [Eval playbook](../../skills/poteto-mode/playbooks/eval.md) scales to the change and guards against the observer effect. It preregisters checks, thresholds, and paired control or ablation arms before running. Candidate subagents receive organic tasks in sanitized directories, never see the words `"eval"` or `"candidate"`, and never learn about sibling candidates. Deterministic checks run first, and a separate cross-family judge scores subjective rubrics under neutral labels with swapped-order pairwise checks. Transcript audits confirm adherence and zero contamination from files actually read rather than self-reports.
 
-Read every output yourself before accepting the verdict. If you disagree with the judge, suspect the rubric before you suspect your judgment.
+Read every output yourself before accepting the verdict, and inspect blinded baseline-vs-variant pairs when prose or judgment matters. If you disagree with the judge, suspect the rubric before you suspect your judgment.
 
 **Pitfall.** Do not edit a skill mid-task because it is misbehaving. Fix it in its own PR and keep the task moving. A skill edit tangled into feature work is invisible to review and impossible to evaluate cleanly.
 

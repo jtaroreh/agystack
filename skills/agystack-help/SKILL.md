@@ -116,6 +116,7 @@ The default answer for multi-step engineering work is `/agystack` or `/poteto-mo
 | Draft a personal `-mode` skill from recent workspace transcripts | [`/automate-me`](../automate-me/SKILL.md) |
 | Turn lessons from a completed session into skill edits | [`/reflect`](../reflect/SKILL.md) |
 | Stop recurring agent mistakes using architecture, types, hooks, or tests | [`/correct`](../correct/SKILL.md) |
+| Audit agent-facing prose, replace enforceable rules with code and checks, and prune the rest by blinded ablation | [`/no-prose`](../no-prose/SKILL.md) |
 | Get help choosing agystack skills, playbooks, or prompts without starting work | `/agystack-help` |
 
 If another skill directory appears under `skills/` or `.agents/skills/` that is missing from this table, read its `SKILL.md` frontmatter and route by its `description`. Cursor-only `/make-bot-ui` is intentionally excluded from agystack. Principles live in `skills/principle-*/` and are covered below.
@@ -129,6 +130,7 @@ Close calls worth keeping straight.
 - `/figure-it-out` designs a bespoke rigorous run when no bundled playbook fits. The [Autonomous run playbook](../poteto-mode/playbooks/autonomous-run.md) drives one predicate to completion.
 - `/goal` with `schedule` runs overnight work and periodic audit ticks. [`/loop`](../loop/SKILL.md) runs iterative verification hillclimbs tied to `--verify "<command>"`.
 - [`/deslop`](../deslop/SKILL.md) cleans code and diffs, [`/unslop`](../unslop/SKILL.md) cleans prose, and [`/no-comments`](../no-comments/SKILL.md) strips comments through `comment-sicko`.
+- `/correct` starts from recurring agent mistakes and encodes fixes. `/no-prose` audits existing docs, rules, and skills top-down and deletes prose that fails blinded ablation.
 
 ## Playbooks and principles
 
@@ -169,6 +171,7 @@ For mid-run steering, [`references/prompting.md`](references/prompting.md) has o
 - [`/automate-me`](../automate-me/SKILL.md) mines workspace brain transcripts to draft a personal `-mode` skill.
 - [`/reflect`](../reflect/SKILL.md) turns session lessons into candidate skill edits waiting on your approval.
 - [`/correct`](../correct/SKILL.md) fixes recurring mistakes in repo architecture, types, hooks (`hooks.json.example`), or tests (`tests/`).
+- [`/no-prose`](../no-prose/SKILL.md) audits unstructured agent-facing markdown, encodes enforceable rules as code and checks, and prunes surviving text by blinded ablation.
 - `/agystack write a skill for <workflow>` runs [Authoring or modifying a skill](../poteto-mode/playbooks/authoring-a-skill.md), and [Eval](../poteto-mode/playbooks/eval.md) tests skill changes blind.
 - Fix any broken skill in its own PR rather than inside unrelated feature work.
 
