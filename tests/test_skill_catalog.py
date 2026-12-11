@@ -1,3 +1,4 @@
+import json
 import re
 from pathlib import Path
 
@@ -253,3 +254,42 @@ def test_core_skills_auto_discoverable_and_boundaries_preserved():
 
     orchestrate_path = skills_dir / "poteto-mode" / "playbooks" / "orchestrate.md"
     assert orchestrate_path.is_file(), "skills/poteto-mode/playbooks/orchestrate.md must exist"
+
+
+def test_pstack_0_15_51_ported_skills_and_lean_statechart():
+    no_prose_file = REPO_ROOT / "skills" / "no-prose" / "SKILL.md"
+    assert no_prose_file.is_file(), f"Missing ported skill: {no_prose_file}"
+    no_prose_content = no_prose_file.read_text(encoding="utf-8")
+    parts = no_prose_content.split("---", 2)
+    assert len(parts) >= 3, f"{no_prose_file} invalid frontmatter structure"
+    assert re.search(r"^disable-model-invocation:\s*true$", parts[1], re.MULTILINE), (
+        f"{no_prose_file} must set disable-model-invocation: true"
+    )
+    assert re.search(r"\[[^\]]+\]\(\.\./poteto-mode/playbooks/eval\.md\)", no_prose_content), (
+        f"{no_prose_file} must link ../poteto-mode/playbooks/eval.md"
+    )
+
+    for rel_path in (
+        "skills/agystack-help/SKILL.md",
+        "skills/agystack-help/references/recipes.md",
+        "docs/guide/09-make-it-yours.md",
+    ):
+        doc_path = REPO_ROOT / rel_path
+        assert doc_path.is_file(), f"Missing doc file: {rel_path}"
+        assert "/no-prose" in doc_path.read_text(encoding="utf-8"), (
+            f"{rel_path} must reference /no-prose"
+        )
+
+    for rel_path in (
+        "skills/statechart/scripts/lean/Extract.lean",
+        "skills/statechart/scripts/lean/pipeline.ts",
+        "skills/statechart/scripts/test/lean-corpus/Clean/facts.json",
+    ):
+        assert (REPO_ROOT / rel_path).is_file(), f"Missing Lean statechart artifact: {rel_path}"
+
+    pkg_path = REPO_ROOT / "skills" / "statechart" / "scripts" / "package.json"
+    assert pkg_path.is_file(), f"Missing package manifest: {pkg_path}"
+    pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
+    assert pkg.get("name") == "@agystack/statechart", (
+        f"{pkg_path} must preserve name '@agystack/statechart', got {pkg.get('name')!r}"
+    )

@@ -400,6 +400,118 @@ class TestAntigravityInvariants(unittest.TestCase):
         for skill_name in ("why", "architect", "interrogate"):
             self.assertIn(skill_name, auto_discoverable)
 
+    def test_pstack_0_15_51_no_prose_eval_and_lean_statechart_invariants(self):
+        no_prose = _read_repo_file("skills/no-prose/SKILL.md")
+        for token in (
+            "rules/**",
+            ".agents/rules/**",
+            ".agents/skills/**",
+            "~/.gemini/config/skills/**",
+            "<appDataDir>/brain/<conversation-id>/.system_generated/logs/transcript.jsonl",
+            "arena cross-judge pool",
+        ):
+            self.assertIn(token, no_prose, f"skills/no-prose/SKILL.md missing Antigravity token {token!r}")
+
+        eval_playbook = _read_repo_file("skills/poteto-mode/playbooks/eval.md")
+        for token in (
+            "Frame and preregister",
+            "negative-control",
+            "ablation",
+            "pass^k",
+            "intention-to-treat",
+            "verbosity bias",
+            "blinded baseline-vs-variant pairs",
+            "flash",
+            "<appDataDir>/brain/<conversation-id>/.system_generated/logs/transcript.jsonl",
+        ):
+            self.assertIn(token, eval_playbook, f"skills/poteto-mode/playbooks/eval.md missing eval control {token!r}")
+        self.assertNotIn(
+            "agent-transcripts/",
+            eval_playbook,
+            "skills/poteto-mode/playbooks/eval.md must not reference Cursor agent-transcripts/",
+        )
+
+        statechart_skill = _read_repo_file("skills/statechart/SKILL.md")
+        for token in (
+            "Mode 1 (Verified TLA+ model or Lean 4 proof)",
+            "Mode 2 (Unverified design sketch)",
+            "lemmas.mmd",
+            "proof.mmd",
+            "scripts/lean/Extract.lean",
+            "statechart_<slug>.md",
+            "three soundness rules",
+        ):
+            self.assertIn(token, statechart_skill, f"skills/statechart/SKILL.md missing statechart token {token!r}")
+
+        statechart_render = _read_repo_file("skills/statechart/references/render.md")
+        self.assertIn(
+            "flowchart TD",
+            statechart_render,
+            "skills/statechart/references/render.md missing flowchart TD",
+        )
+        css_match = re.search(r"```css\n(.*?)```", statechart_render, re.DOTALL)
+        self.assertIsNotNone(css_match, "skills/statechart/references/render.md missing css block")
+        css_block = css_match.group(1)
+        dark_marker = "@media (prefers-color-scheme: dark)"
+        self.assertIn(dark_marker, css_block, "skills/statechart/references/render.md missing dark media block")
+        light_css, dark_css = css_block.split(dark_marker, 1)
+        lean_classes = (
+            "target",
+            "goalRoot",
+            "subRoot",
+            "termRoot",
+            "closed",
+            "sorry",
+            "error",
+            "open",
+            "axiom",
+            "native",
+            "restsOn",
+            "doubtPath",
+            "folded",
+            "stub",
+            "note",
+        )
+        for cls in lean_classes:
+            selector_re = rf"\.pele \.{cls}\b"
+            self.assertRegex(
+                light_css,
+                selector_re,
+                f"skills/statechart/references/render.md light CSS missing Lean class .{cls}",
+            )
+            self.assertRegex(
+                dark_css,
+                selector_re,
+                f"skills/statechart/references/render.md dark CSS missing Lean class .{cls}",
+            )
+
+        makefile = _read_repo_file("Makefile")
+        statechart_target_match = re.search(
+            r"^test-statechart:\s*\n((?:\t.*\n?)+)",
+            makefile,
+            re.MULTILINE,
+        )
+        self.assertIsNotNone(statechart_target_match, "Makefile missing test-statechart target")
+        self.assertIn(
+            "NODE_OPTIONS=--disable-warning=ExperimentalWarning",
+            statechart_target_match.group(1),
+            "Makefile test-statechart target must set NODE_OPTIONS=--disable-warning=ExperimentalWarning",
+        )
+
+        package_script = _read_repo_file("scripts/package-plugin.sh")
+        required_match = re.search(r"required\s*=\s*\[(.*?)\]", package_script, re.DOTALL)
+        self.assertIsNotNone(required_match, "scripts/package-plugin.sh missing required archive list")
+        required_block = required_match.group(1)
+        for token in (
+            "skills/statechart/scripts/lean/Extract.lean",
+            "skills/statechart/scripts/lean/pipeline.ts",
+        ):
+            self.assertIn(
+                token,
+                required_block,
+                f"scripts/package-plugin.sh required archive list missing {token!r}",
+            )
+
     def test_zero_cursor_leakage_across_skills(self):
         for target_dir in (SKILLS_DIR, REPO_ROOT / "rules", REPO_ROOT / "agents"):
             violations = find_cursor_leakage(target_dir)

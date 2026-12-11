@@ -129,6 +129,8 @@ required = [
     "skills/statechart/scripts/statechart",
     "skills/statechart/scripts/statechart.ts",
     "skills/statechart/scripts/pipeline.ts",
+    "skills/statechart/scripts/lean/Extract.lean",
+    "skills/statechart/scripts/lean/pipeline.ts",
 ]
 missing = [r for r in required if r not in names]
 if missing:
