@@ -186,6 +186,9 @@ def _strip_code_spans(text: str) -> str:
 def test_relative_markdown_links_resolve():
     files_to_check = [
         REPO_ROOT / "README.md",
+        *sorted((REPO_ROOT / "agents").glob("*.md")),
+        REPO_ROOT / "skills" / "poteto-mode" / "worker-principles.md",
+        REPO_ROOT / "skills" / "poteto-mode" / "references" / "antigravity-tools.md",
         *sorted((REPO_ROOT / "skills").glob("*/SKILL.md")),
         *sorted((REPO_ROOT / "docs" / "guide").glob("*.md")),
     ]
@@ -245,8 +248,20 @@ def test_core_skills_auto_discoverable_and_boundaries_preserved():
             f"skills/{core_slug}/SKILL.md must omit disable-model-invocation: true to remain auto-discoverable"
         )
 
-    assert len(auto_discoverable) == 18, (
-        f"Expected 18 auto-discoverable skills, found {len(auto_discoverable)}: {auto_discoverable}"
+    for gated_slug in ("ketchup", "setup-agystack", "cloud-swarm", "in-your-own-words"):
+        gated_file = skills_dir / gated_slug / "SKILL.md"
+        assert gated_file.is_file(), f"Missing gated skill: {gated_file}"
+        gated_parts = gated_file.read_text(encoding="utf-8").split("---", 2)
+        assert len(gated_parts) >= 3, f"{gated_file} invalid frontmatter structure"
+        assert re.search(r"^disable-model-invocation:\s*true$", gated_parts[1], re.MULTILINE), (
+            f"skills/{gated_slug}/SKILL.md must set disable-model-invocation: true"
+        )
+        assert gated_slug not in auto_discoverable, (
+            f"skills/{gated_slug}/SKILL.md must not be auto-discoverable"
+        )
+
+    assert len(auto_discoverable) == 14, (
+        f"Expected 14 auto-discoverable skills, found {len(auto_discoverable)}: {auto_discoverable}"
     )
 
     unslop_content = (skills_dir / "unslop" / "SKILL.md").read_text(encoding="utf-8")
@@ -292,4 +307,32 @@ def test_pstack_0_15_51_ported_skills_and_lean_statechart():
     pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
     assert pkg.get("name") == "@agystack/statechart", (
         f"{pkg_path} must preserve name '@agystack/statechart', got {pkg.get('name')!r}"
+    )
+
+
+def test_worker_principles_bootstrap_and_size():
+    worker_principles_path = REPO_ROOT / "skills" / "poteto-mode" / "worker-principles.md"
+    assert worker_principles_path.is_file(), f"Missing worker principles file: {worker_principles_path}"
+    raw_bytes = worker_principles_path.read_bytes()
+    assert len(raw_bytes) < 7000, (
+        f"skills/poteto-mode/worker-principles.md must be < 7000 bytes, got {len(raw_bytes)}"
+    )
+    content = raw_bytes.decode("utf-8")
+    for skill_file in get_principle_skills():
+        principle_name = skill_file.parent.name
+        assert principle_name in content, f"worker-principles.md missing reference to {principle_name}"
+
+    poteto_agent = (REPO_ROOT / "agents" / "poteto-agent.md").read_text(encoding="utf-8")
+    assert "skills/poteto-mode/worker.md" in poteto_agent
+    assert "skills/poteto-mode/worker-principles.md" in poteto_agent
+    assert "poteto-mode SKILL.md in full" not in poteto_agent
+    assert not re.search(r"Read\b[^\n]*SKILL\.md[^\n]*in full", poteto_agent), (
+        "agents/poteto-agent.md must not mandate reading SKILL.md in full up front"
+    )
+
+
+def test_agents_md_char_budget():
+    agents_md = (REPO_ROOT / "rules" / "AGENTS.md").read_text(encoding="utf-8")
+    assert len(agents_md) <= 3800, (
+        f"rules/AGENTS.md exceeded 3800 char budget: got {len(agents_md)} chars"
     )

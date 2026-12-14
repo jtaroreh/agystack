@@ -396,9 +396,61 @@ class TestAntigravityInvariants(unittest.TestCase):
             fm = text.split("---", 2)[1] if text.startswith("---") else ""
             if "disable-model-invocation: true" not in fm:
                 auto_discoverable.append(skill_md.parent.name)
-        self.assertEqual(len(auto_discoverable), 18, f"Expected 18 auto-discoverable skills, got {auto_discoverable}")
+        self.assertEqual(len(auto_discoverable), 14, f"Expected 14 auto-discoverable skills, got {auto_discoverable}")
         for skill_name in ("why", "architect", "interrogate"):
             self.assertIn(skill_name, auto_discoverable)
+        for gated_name in ("ketchup", "setup-agystack", "cloud-swarm", "in-your-own-words"):
+            content = _read_repo_file(f"skills/{gated_name}/SKILL.md")
+            fm = content.split("---", 2)[1]
+            self.assertRegex(
+                fm,
+                re.compile(r"^disable-model-invocation:\s*true$", re.MULTILINE),
+                f"{gated_name} must set disable-model-invocation: true",
+            )
+            self.assertNotIn(gated_name, auto_discoverable)
+
+    def test_worker_principles_and_poteto_agent_bootstrap(self):
+        worker_principles_path = SKILLS_DIR / "poteto-mode" / "worker-principles.md"
+        self.assertTrue(
+            worker_principles_path.is_file(),
+            "skills/poteto-mode/worker-principles.md missing",
+        )
+        raw_bytes = worker_principles_path.read_bytes()
+        self.assertLess(
+            len(raw_bytes),
+            7000,
+            f"skills/poteto-mode/worker-principles.md must stay under 7000 bytes, got {len(raw_bytes)}",
+        )
+        worker_principles = raw_bytes.decode("utf-8")
+        principle_slugs = [p.parent.name for p in sorted(SKILLS_DIR.glob("principle-*/SKILL.md"))]
+        self.assertEqual(len(principle_slugs), 24)
+        for slug in principle_slugs:
+            self.assertIn(slug, worker_principles, f"worker-principles.md missing {slug}")
+        for token in ("## Autonomy", "## Comments", "references/antigravity-tools.md", "SKILL.md"):
+            self.assertIn(token, worker_principles, f"worker-principles.md missing {token!r}")
+
+        poteto_agent = _read_repo_file("agents/poteto-agent.md")
+        self.assertIn("skills/poteto-mode/worker.md", poteto_agent)
+        self.assertIn("skills/poteto-mode/worker-principles.md", poteto_agent)
+        self.assertNotIn("poteto-mode SKILL.md in full", poteto_agent)
+        self.assertNotRegex(
+            poteto_agent,
+            r"Read\b[^\n]*SKILL\.md[^\n]*in full",
+            "agents/poteto-agent.md must not mandate reading SKILL.md in full up front",
+        )
+        self.assertNotIn("## Standing delegate rules", poteto_agent)
+        self.assertNotIn("Bar discipline", poteto_agent)
+
+    def test_agents_md_size_budget_and_trigger_scope(self):
+        agents_md = _read_repo_file("rules/AGENTS.md")
+        self.assertLessEqual(
+            len(agents_md),
+            3800,
+            f"rules/AGENTS.md exceeded 3800 char budget: got {len(agents_md)} chars",
+        )
+        self.assertIn("non-engineering tasks", agents_md)
+        self.assertIn("unrelated explicit slash commands", agents_md)
+        self.assertNotIn("Cloud Swarm Model Selection", agents_md)
 
     def test_pstack_0_15_51_no_prose_eval_and_lean_statechart_invariants(self):
         no_prose = _read_repo_file("skills/no-prose/SKILL.md")

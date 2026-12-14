@@ -1,6 +1,7 @@
 ---
 name: in-your-own-words
 description: Playback structure to verify understanding of user intent. Restates goals and problems clearly before proposing or executing implementations.
+disable-model-invocation: true
 ---
 
 # In Your Own Words

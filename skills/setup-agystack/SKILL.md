@@ -1,6 +1,7 @@
 ---
 name: setup-agystack
 description: Configure models and execution runtime for agystack. Configures Antigravity model tiers per role and Cloud Run runtime settings for up to 100+ parallel workers.
+disable-model-invocation: true
 ---
 
 # Setup agystack
