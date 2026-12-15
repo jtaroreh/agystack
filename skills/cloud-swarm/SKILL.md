@@ -1,7 +1,6 @@
 ---
 name: cloud-swarm
 description: "Fan out more than 8 parallel workers across Google Cloud Run for large exploration sweeps, races, gauntlets, and coverage matrices. For 8 or fewer workers use a local `invoke_subagent` fan-out. For agents that collaborate on a shared board use Antigravity's built-in /swarm."
-disable-model-invocation: true
 ---
 
 # Cloud Swarm

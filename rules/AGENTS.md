@@ -15,7 +15,7 @@ Separate coordinator planning/verification from subagent execution (details: `sk
 3. **Candidate Integration:** Never bulk-merge parallel candidate diffs. Evaluate in isolation, rank by delta, and graft sequentially with independent verification.
 4. **Subagent Reactive Wakeup and Watchdog Timeout Invariant:** Subagents wake the parent only via `send_message`.
    - Arm `schedule(DurationSeconds: 300..600, Prompt="Watchdog: subagents timed out", TimerCondition: "never")` and yield with ZERO tool calls (`tool_calls: []`), including on partial arrivals; cancel via `manage_task(Action: "kill", ...)` when all finish.
-   - **Continuous Busy-Wait Prohibited:** Never poll `manage_subagents(list)` or tail transcripts while waiting; call `manage_subagents(Action: "list")` only on timeout/error, kill stuck workers, and proceed with partial results.
+   - **Continuous Busy-Wait Prohibited:** Never poll `manage_subagents(list)` or tail transcripts while waiting; call `manage_subagents(Action: "list")` only on timeout/error, kill stuck workers via `manage_subagents(Action: "kill", ConversationIds: [<id>])`, and proceed with partial results.
    - **Primitive Boundary:** Active heartbeat polling (every 60-120s) applies strictly to external CLI/Cloud Run subprocesses (`run_command`, `cloud_dispatch.py`), NEVER to local Antigravity subagents (`invoke_subagent`).
 5. **Planning and Deliverable Artifact Scoping Matrix:**
    - **Interactive State-Changing Playbooks (`Feature`, `Refactoring`, `Multi-phase`):** `implementation_plan.md` (`RequestFeedback: true`) before coding; `walkthrough.md` on completion.
