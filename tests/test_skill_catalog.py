@@ -186,6 +186,9 @@ def _strip_code_spans(text: str) -> str:
 def test_relative_markdown_links_resolve():
     files_to_check = [
         REPO_ROOT / "README.md",
+        *sorted((REPO_ROOT / "agents").glob("*.md")),
+        REPO_ROOT / "skills" / "poteto-mode" / "worker-principles.md",
+        REPO_ROOT / "skills" / "poteto-mode" / "references" / "antigravity-tools.md",
         *sorted((REPO_ROOT / "skills").glob("*/SKILL.md")),
         *sorted((REPO_ROOT / "docs" / "guide").glob("*.md")),
     ]
@@ -240,13 +243,35 @@ def test_core_skills_auto_discoverable_and_boundaries_preserved():
         if not re.search(r"^disable-model-invocation:\s*true$", frontmatter, re.MULTILINE):
             auto_discoverable.append(skill_file.parent.name)
 
-    for core_slug in ("how", "why", "architect", "interrogate", "blast-radius", "correct", "unslop"):
+    for core_slug in (
+        "how",
+        "why",
+        "architect",
+        "interrogate",
+        "blast-radius",
+        "correct",
+        "unslop",
+        "cloud-swarm",
+        "setup-agystack",
+    ):
         assert core_slug in auto_discoverable, (
             f"skills/{core_slug}/SKILL.md must omit disable-model-invocation: true to remain auto-discoverable"
         )
 
-    assert len(auto_discoverable) == 18, (
-        f"Expected 18 auto-discoverable skills, found {len(auto_discoverable)}: {auto_discoverable}"
+    for gated_slug in ("ketchup", "in-your-own-words"):
+        gated_file = skills_dir / gated_slug / "SKILL.md"
+        assert gated_file.is_file(), f"Missing gated skill: {gated_file}"
+        gated_parts = gated_file.read_text(encoding="utf-8").split("---", 2)
+        assert len(gated_parts) >= 3, f"{gated_file} invalid frontmatter structure"
+        assert re.search(r"^disable-model-invocation:\s*true$", gated_parts[1], re.MULTILINE), (
+            f"skills/{gated_slug}/SKILL.md must set disable-model-invocation: true"
+        )
+        assert gated_slug not in auto_discoverable, (
+            f"skills/{gated_slug}/SKILL.md must not be auto-discoverable"
+        )
+
+    assert len(auto_discoverable) == 16, (
+        f"Expected 16 auto-discoverable skills, found {len(auto_discoverable)}: {auto_discoverable}"
     )
 
     unslop_content = (skills_dir / "unslop" / "SKILL.md").read_text(encoding="utf-8")

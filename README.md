@@ -291,7 +291,7 @@ automate-me:       /automate-me
 
 ## the `poteto-agent` and comment-sicko subagents
 
-agystack also ships a subagent that runs poteto's style end to end. spawn it from a parent agent via `TypeName: "poteto-agent"` ([./agents/poteto-agent.md](./agents/poteto-agent.md)). it reads `poteto-mode` in full, including its inline principles index, before doing any work. substituting `self` skips that read and drifts.
+agystack also ships a subagent that runs poteto's style end to end. spawn it from a parent agent via `TypeName: "poteto-agent"` ([./agents/poteto-agent.md](./agents/poteto-agent.md)). it reads [`worker.md`](./skills/poteto-mode/worker.md) and [`worker-principles.md`](./skills/poteto-mode/worker-principles.md) before doing any work (and opens [`SKILL.md`](./skills/poteto-mode/SKILL.md) only if a kickoff explicitly invokes a playbook). substituting `self` skips that read and drifts.
 
 [`/agystack`](./skills/agystack/SKILL.md), [`/poteto-mode`](./skills/poteto-mode/SKILL.md), and `TypeName: "poteto-agent"` route through the same wrapper.
 

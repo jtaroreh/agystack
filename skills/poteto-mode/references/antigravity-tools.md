@@ -283,7 +283,7 @@ agystack skills (`/interrogate`, `/arena`, `/architect`, `/cloud-swarm`) build d
 
 ## Custom agents in this plugin
 
-- `poteto-agent`: code-writing delegates inside a playbook. Reads poteto-mode first.
+- `poteto-agent`: code-writing delegates inside a playbook. Reads [`worker.md`](../worker.md) and [`worker-principles.md`](../worker-principles.md) first (opening [`SKILL.md`](../SKILL.md) only if a kickoff explicitly invokes a playbook).
 - `comment-sicko`: read-only comment review. Spawned by `/no-comments`.
 
 ## Subagent Execution Policy
