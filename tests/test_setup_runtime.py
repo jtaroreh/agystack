@@ -999,6 +999,50 @@ class TestSetupRuntimeProvisioner(unittest.TestCase):
             "gemini-pro-orchestrator-neon",
         )
 
+    def test_explicit_invoke_subagent_and_helium_normalization(self):
+        surface_cases = [
+            ("Gemini Helium (Medium)", "invoke_subagent", "Gemini Helium (Medium)"),
+            ("Gemini Neon (High)", "invoke_subagent", "Gemini Neon (High)"),
+            ("Orchestrator (Neon)", "invoke_subagent", "Orchestrator (Neon)"),
+            ("gemini-4-helium-medium", "invoke_subagent", "Gemini Helium (Medium)"),
+            ("gemini-4-helium-high", "invoke_subagent", "Gemini Helium (High)"),
+            ("gemini-4-helium-xhigh", "invoke_subagent", "Gemini Helium (XHigh)"),
+            ("helium", "invoke_subagent", "Gemini Helium (Medium)"),
+            ("gemini-4-helium-high", "cloud_swarm", "gemini-4-helium"),
+            ("helium", "native_swarm", "gemini-4-helium-medium"),
+            ("gemini-4-helium-high", "native_swarm", "gemini-4-helium-high"),
+        ]
+        for raw_model, surface, expected in surface_cases:
+            with self.subTest(raw_model=raw_model, surface=surface):
+                self.assertEqual(setup_runtime.normalize_model_for_surface(raw_model, surface)["resolved"], expected)
+
+        for m in ("inherit", "flash_lite", "flash", "pro", "Gemini Neon (High)", "Gemini Carbon (Medium)", "Gemini Helium (Medium)", "Gemini Hydrogen (Low)", "Orchestrator (Carbon)"):
+            self.assertTrue(setup_runtime.is_valid_invoke_subagent_model(m), f"Expected valid: {m!r}")
+        for m in ("", "external-reviewer", "custom-cli-reviewer", "Gemini Carbon (XHigh)", "gemini-4-helium-medium"):
+            self.assertFalse(setup_runtime.is_valid_invoke_subagent_model(m), f"Expected invalid: {m!r}")
+
+        for raw_entry, expected in [
+            ("Gemini Helium (Medium)", "Gemini Helium (Medium)"),
+            ("gemini-4-helium-medium", "Gemini Helium (Medium)"),
+            ("flash", "flash"),
+            ("external-reviewer", None),
+            ("custom-cli-reviewer", None),
+            ("", None),
+        ]:
+            with self.subTest(raw_entry=raw_entry):
+                self.assertEqual(setup_runtime.resolve_invoke_subagent_model(raw_entry), expected)
+
+    def test_parse_model_config_prefers_workspace_cwd(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            ws = Path(tmp_dir)
+            local_models = ws / ".agents" / "plugins" / "agystack" / "agystack-models.md"
+            local_models.parent.mkdir(parents=True, exist_ok=True)
+            local_models.write_text("how explorer: Gemini Helium (High)\n", encoding="utf-8")
+            res = setup_runtime.parse_model_config(cwd=ws)
+            self.assertTrue(res["ok"])
+            self.assertEqual(Path(res["path"]).resolve(), local_models.resolve())
+            self.assertEqual(res["roles"]["how explorer"], ["Gemini Helium (High)"])
+
 
 if __name__ == "__main__":
     unittest.main()

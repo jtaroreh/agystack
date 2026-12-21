@@ -206,6 +206,7 @@ Per Google Antigravity's model catalog (`https://antigravity.google/docs/models.
 
 - **Gemini 4 Neon** (`gemini-4-neon-{low,medium,high,xhigh}`, up to 512K context): Flagship reasoning and coding model on paid Google AI Pro, Google AI Ultra, and Gemini Enterprise.
 - **Gemini 4 Carbon** (`gemini-4-carbon-{low,medium,high}`): Frontier reasoning and systems engineering model included on paid Google AI Pro, Google AI Ultra, and Gemini Enterprise.
+- **Gemini 4 Helium** (`gemini-4-helium-{low,medium,high,xhigh}` / `Gemini Helium (Low|Medium|High|XHigh)`): Fast mid-tier reasoning and exploration model.
 - **Gemini 4 Hydrogen** (`gemini-4-hydrogen-{low,medium,high,xhigh}`): Fast default model available on all plans (Free, Plus, Pro, Ultra, Enterprise).
 - **Orchestrator** (`gemini-pro-orchestrator`): Model selector mode (Pro, Ultra, Enterprise) pairing a frontier planner (`Gemini 4 Neon`, `Gemini 4 Carbon`, or `Claude Opus 5.5`; Enterprise pairs `Gemini 4 Carbon` High with `Gemini 4 Hydrogen` High) with a faster executor (`Gemini 4 Hydrogen` or `Claude Sonnet 5.5`) inside one conversation.
 - **Claude Opus 5.5 (thinking)** and **Claude Sonnet 5.5 (thinking)**: Partner reasoning models available on non-trial paid plans.
@@ -213,13 +214,15 @@ Per Google Antigravity's model catalog (`https://antigravity.google/docs/models.
 
 ### Cross-Surface Boundary Translation
 
-Because each execution surface enforces its own schema, model identifiers configured in `agystack-models.md` translate deterministically at each tool boundary (`setup_runtime.normalize_model_for_surface`):
+Because each execution surface enforces its own schema, model identifiers configured in `agystack-models.md` translate deterministically at each tool boundary (`setup_runtime.normalize_model_for_surface`). Explicit `invoke_subagent` display names (`Gemini Neon (Low|Medium|High|XHigh)`, `Gemini Carbon (Low|Medium|High)`, `Gemini Helium (Low|Medium|High|XHigh)`, `Gemini Hydrogen (Low|Medium|High|XHigh)`, `Orchestrator (Neon|Carbon)`) pass through verbatim on the `invoke_subagent` surface:
 
 | Configured `agystack-models.md` Entry | `invoke_subagent` (`Model` enum) | `/cloud-swarm` (Vertex AI / AI Studio) | Native `swarm` |
 | --- | --- | --- | --- |
 | `inherit` / `auto` | `inherit` | Active parent base model or default | `inherit` |
+| Explicit display name (e.g. `Gemini Neon (High)`, `Gemini Helium (Medium)`) | Verbatim pass-through | N/A (use slug ID) | N/A (use slug ID) |
 | `pro` / `gemini-4-neon` / `gemini-4-neon-{low,medium,high,xhigh}` | `pro` | `gemini-3.1-pro` / `gemini-4-neon` (suffix stripped) | `gemini-4-neon-high` (or exact suffixed ID) |
 | `gemini-4-carbon` / `gemini-4-carbon-{low,medium,high}` | `pro` | `gemini-4-carbon` (suffix stripped) | `gemini-4-carbon-high` (or exact suffixed ID) |
+| `gemini-4-helium` / `gemini-4-helium-{low,medium,high,xhigh}` | `Gemini Helium ({Low,Medium,High,XHigh})` (default `Medium`) | `gemini-4-helium` (suffix stripped) | `gemini-4-helium-medium` (or exact suffixed ID) |
 | `flash` / `gemini-4-hydrogen` / `gemini-4-hydrogen-{low,medium,high,xhigh}` | `flash` | `gemini-3.8-flash` / `gemini-4-hydrogen` (suffix stripped) | `gemini-4-hydrogen-medium` (or exact suffixed ID) |
 | `gemini-4-argon` / `gemini-4-argon-{low,medium,high}` (legacy; Nov 30, 2026) | `inherit` | `gemini-4-argon` (suffix stripped) | `gemini-4-argon-high` (or exact suffixed ID) |
 | `gemini-3.8-flash` / `gemini-3.8-flash-high` (legacy; Nov 30, 2026) | `flash` | `gemini-3.8-flash` (suffix stripped) | `gemini-3.8-flash-high` |
