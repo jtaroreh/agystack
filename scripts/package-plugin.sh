@@ -96,6 +96,7 @@ build_archive() {
     skills/ \
     agystack-models.md \
     agystack-runtime.json.example \
+    hooks.json \
     hooks.json.example \
     -x "*.DS_Store" \
     -x "*__pycache__*" \
@@ -125,6 +126,7 @@ required = [
     "LICENSE",
     "agystack-models.md",
     "agystack-runtime.json.example",
+    "hooks.json",
     "hooks.json.example",
     "skills/statechart/scripts/statechart",
     "skills/statechart/scripts/statechart.ts",

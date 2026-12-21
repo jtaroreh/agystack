@@ -972,6 +972,122 @@ class TestPreToolDelegationHook(unittest.TestCase):
             )
 
 
+SUBAGENT_MODEL_HOOK_SCRIPT = REPO_ROOT / "skills" / "poteto-mode" / "scripts" / "hooks" / "pre_tool_subagent_model.py"
+if str(SUBAGENT_MODEL_HOOK_SCRIPT.parent) not in sys.path:
+    sys.path.insert(0, str(SUBAGENT_MODEL_HOOK_SCRIPT.parent))
+from pre_tool_subagent_model import evaluate_subagent_model  # noqa: E402
+
+
+def run_subagent_model_hook(stdin_bytes: bytes, models_path: Path | None = None) -> subprocess.CompletedProcess:
+    run_env = os.environ.copy()
+    if models_path is not None:
+        run_env["AGYSTACK_MODELS_PATH"] = str(models_path)
+    else:
+        run_env.pop("AGYSTACK_MODELS_PATH", None)
+    return subprocess.run(
+        [sys.executable, str(SUBAGENT_MODEL_HOOK_SCRIPT)],
+        input=stdin_bytes, capture_output=True, check=False, env=run_env,
+    )
+
+
+class TestPreToolSubagentModelHook(unittest.TestCase):
+    _EXPECTED_HELIUM = {"decision": "allow", "overwrite": {"Model": "Gemini Helium (Medium)"}}
+    _EXPLORER_CALL = {
+        "name": "invoke_subagent",
+        "args": {"TypeName": "research", "Role": "Subsystem Explorer (Shell & Detail UI)", "Model": "flash"},
+    }
+
+    def _write_models(self, tmp_dir: str, content: str = "how explorer: Gemini Helium (Medium)\n") -> Path:
+        path = Path(tmp_dir) / "agystack-models.md"
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def test_unit_rewrites_and_role_routing(self):
+        roles = {
+            "how explorer": ["gemini-4-helium-medium"],
+            "why investigators": ["Gemini Helium (High)"],
+            "reflect tooling": ["gemini-4-helium-low"],
+            "swarm workers": ["Gemini Helium (Medium)"],
+        }
+        cases = [
+            ({"TypeName": "research", "Role": "Subsystem Explorer (Shell & Detail UI)", "Model": "flash"}, "Gemini Helium (Medium)"),
+            ({"TypeName": "research", "Role": "Codebase Explorer", "Model": "Gemini Hydrogen (High)"}, "Gemini Helium (Medium)"),
+            ({"TypeName": "research", "Role": "Why Investigator (Git)", "Model": "flash"}, "Gemini Helium (High)"),
+            ({"TypeName": "research", "Role": "Reflect Tooling Auditor", "Model": "flash"}, "Gemini Helium (Low)"),
+            ({"TypeName": "poteto-agent", "Role": "Worker (slice-1)", "Model": "flash"}, "Gemini Helium (Medium)"),
+            ({"TypeName": "research", "Role": "General Scan", "Model": ""}, "Gemini Helium (Medium)"),
+        ]
+        for args, expected in cases:
+            with self.subTest(args=args):
+                self.assertEqual(
+                    evaluate_subagent_model("invoke_subagent", args, roles),
+                    {"decision": "allow", "overwrite": {"Model": expected}},
+                )
+
+    def test_unit_noops_browser_and_external_reviewers(self):
+        helium = {"how explorer": ["Gemini Helium (Medium)"]}
+        explorer = lambda m: {"TypeName": "research", "Role": "Codebase Explorer", "Model": m}  # noqa: E731
+        noop_cases = [
+            ("invoke_subagent", explorer("flash"), {"how explorer": ["flash"]}),
+            ("run_command", explorer("flash"), helium),
+            *(
+                ("invoke_subagent", explorer(m), helium)
+                for m in ("inherit", "flash_lite", "pro", "Gemini Neon (High)", "Gemini Helium (Medium)", "Gemini Carbon (High)", "Orchestrator (Neon)")
+            ),
+        ]
+        for tool_name, args, roles in noop_cases:
+            with self.subTest(tool=tool_name, model=args.get("Model"), roles=roles):
+                self.assertEqual(evaluate_subagent_model(tool_name, args, roles), {})
+
+        browser_args = {"TypeName": "browser", "Role": "Browser Verifier", "Model": "flash"}
+        self.assertEqual(evaluate_subagent_model("invoke_subagent", browser_args, helium), {})
+        self.assertEqual(
+            evaluate_subagent_model("invoke_subagent", browser_args, {"how explorer": ["Gemini Neon (High)"], "browser": ["Gemini Helium (Medium)"]}),
+            self._EXPECTED_HELIUM,
+        )
+        self.assertEqual(
+            evaluate_subagent_model("invoke_subagent", explorer("flash"), {"how explorer": ["external-reviewer", "custom-cli-reviewer", "Gemini Helium (High)"]}),
+            {"decision": "allow", "overwrite": {"Model": "Gemini Helium (High)"}},
+        )
+
+    def test_subprocess_incident_repro(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            res = run_subagent_model_hook(
+                json.dumps({"toolCall": self._EXPLORER_CALL}).encode("utf-8"),
+                models_path=self._write_models(tmp_dir),
+            )
+            self.assertEqual(res.returncode, 0)
+            self.assertEqual(json.loads(res.stdout.decode("utf-8").strip()), self._EXPECTED_HELIUM)
+
+    def test_subprocess_utf8_non_ascii_paths_on_stdin(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            payload = {
+                "toolCall": self._EXPLORER_CALL,
+                "workspacePaths": [r"C:\Users\测试用户\Projects\demo-repo"],
+                "transcriptPath": r"C:\Users\测试用户\.gemini\antigravity\brain\abc\transcript.jsonl",
+            }
+            res = run_subagent_model_hook(
+                json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                models_path=self._write_models(tmp_dir),
+            )
+            self.assertEqual(res.returncode, 0)
+            self.assertEqual(json.loads(res.stdout.decode("utf-8").strip()), self._EXPECTED_HELIUM)
+
+    def test_hooks_json_command_smoke_execution(self):
+        if not shutil.which("node"):
+            self.skipTest("node not installed")
+        cmd = json.loads((REPO_ROOT / "hooks.json").read_text(encoding="utf-8"))["agystack-subagent-model"]["PreToolUse"][0]["hooks"][0]["command"]
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            payload = {"toolCall": self._EXPLORER_CALL, "workspacePaths": [r"C:\Users\测试用户\Projects\demo-repo"]}
+            run_env = {**os.environ, "AGYSTACK_MODELS_PATH": str(self._write_models(tmp_dir))}
+            proc = subprocess.run(
+                cmd, shell=True, input=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                cwd=REPO_ROOT, capture_output=True, check=False, env=run_env,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr.decode("utf-8", errors="replace"))
+            self.assertEqual(json.loads(proc.stdout.decode("utf-8").strip()), self._EXPECTED_HELIUM)
+
+
 if __name__ == "__main__":
     unittest.main()
 

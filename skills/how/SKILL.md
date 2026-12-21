@@ -11,8 +11,8 @@ If the scope is ambiguous, state your interpretation and explore. The user can r
 
 ## 1. Classify complexity
 
-- **Narrow** (single module, utility, or localized flow): spawn 1 `research` subagent via `invoke_subagent` (`Role: "Codebase Explorer"`, `Workspace: "inherit"`, `Model`: configured `how explorer` model, default `flash`) to trace and explain in one pass.
-- **Cross-cutting** (multi-package flow, subsystem architecture, or ownership across layers): split into 2 to 4 distinct slices (data model/state, request path, configuration/boundaries) and spawn all `research` subagents concurrently in one turn (`Role: "Subsystem Explorer (<slice>)"`, `Workspace: "inherit"`, `Model`: configured `how explorer` model, default `flash`).
+- **Narrow** (single module, utility, or localized flow): spawn 1 `research` subagent via `invoke_subagent` (`Role: "Codebase Explorer"`, `Workspace: "inherit"`, `Model`: configured `how explorer` model from `agystack-models.md` (fallback: `flash` only if unconfigured)) to trace and explain in one pass.
+- **Cross-cutting** (multi-package flow, subsystem architecture, or ownership across layers): split into 2 to 4 distinct slices (data model/state, request path, configuration/boundaries) and spawn all `research` subagents concurrently in one turn (`Role: "Subsystem Explorer (<slice>)"`, `Workspace: "inherit"`, `Model`: configured `how explorer` model from `agystack-models.md` (fallback: `flash` only if unconfigured)).
 
 Each explorer has read-only access and returns traced call chains, data shapes, `file:line` citations, and non-obvious edge cases.
 

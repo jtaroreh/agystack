@@ -1,0 +1,16 @@
+{
+  "agystack-subagent-model": {
+    "PreToolUse": [
+      {
+        "matcher": "invoke_subagent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const p=process,c=require('child_process'),s=require('path').join(p.env.PLUGIN_ROOT||p.cwd(),'skills/poteto-mode/scripts/hooks/pre_tool_subagent_model.py');let i='';try{i=require('fs').readFileSync(0)}catch{}for(const b of p.platform==='win32'?['python','py -3','python3']:['python3','python']){const[x,...a]=b.split(' '),r=c.spawnSync(x,[...a,'-X','utf8',s],{input:i});if(r.status===0&&r.stdout.length){p.stdout.write(r.stdout);p.exit(0)}}console.log('{}')\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

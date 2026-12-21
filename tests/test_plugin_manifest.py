@@ -120,6 +120,7 @@ def test_packaging_archive_invariants():
             "LICENSE",
             "agystack-models.md",
             "agystack-runtime.json.example",
+            "hooks.json",
             "hooks.json.example",
         }
         missing = required_root - names
@@ -133,3 +134,23 @@ def test_packaging_archive_invariants():
             or "node_modules" in Path(name).parts
         ]
         assert not forbidden, f"Archive contains forbidden entries: {forbidden}"
+
+
+def test_hooks_json_and_packaging_script_invariants():
+    hooks_path = REPO_ROOT / "hooks.json"
+    assert hooks_path.is_file(), "hooks.json does not exist at plugin root"
+
+    hooks_data = json.loads(hooks_path.read_text(encoding="utf-8"))
+    assert isinstance(hooks_data, dict)
+    assert "agystack-subagent-model" in hooks_data
+    pre_tool = hooks_data["agystack-subagent-model"].get("PreToolUse", [])
+    assert isinstance(pre_tool, list) and len(pre_tool) == 1
+    assert pre_tool[0].get("matcher") == "invoke_subagent"
+    hook_entries = pre_tool[0].get("hooks", [])
+    assert len(hook_entries) == 1
+    assert hook_entries[0].get("type") == "command"
+    assert "pre_tool_subagent_model.py" in hook_entries[0].get("command", "")
+
+    package_script = (REPO_ROOT / "scripts" / "package-plugin.sh").read_text(encoding="utf-8")
+    assert "hooks.json \\" in package_script, "package-plugin.sh build_archive missing hooks.json"
+    assert '"hooks.json",' in package_script, "package-plugin.sh verify_archive missing hooks.json"
