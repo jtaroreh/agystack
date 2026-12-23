@@ -1415,6 +1415,173 @@ class TestPreToolSubagentModelHook(unittest.TestCase):
                 self.assertEqual(res.returncode, 0)
                 self.assertEqual(json.loads(res.stdout.strip()), {})
 
+    def test_large_tail_entries_preserve_recent_429_bypass(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            home = root / "home"
+            _write_global_models(home, "how explorer: pro\n")
+            head = [{"type": "USER_INPUT", "content": "/agystack run"}]
+            huge = "x" * (80 * 1024)
+
+            t_planner = _write_transcript(
+                root / "large_planner.jsonl",
+                [
+                    *head,
+                    {"type": "TOOL_RESULT", "content": "HTTP 429 Too Many Requests"},
+                    {"type": "PLANNER_RESPONSE", "content": huge},
+                ],
+            )
+            res_planner = run_subagent_model_hook(
+                json.dumps(
+                    _invoke_payload(
+                        role="Codebase Explorer",
+                        model="flash",
+                        transcript_path=str(t_planner),
+                    )
+                ),
+                home_dir=home,
+            )
+            self.assertEqual(res_planner.returncode, 0)
+            self.assertEqual(json.loads(res_planner.stdout.strip()), {})
+
+            t_tool = _write_transcript(
+                root / "large_tool.jsonl",
+                [
+                    *head,
+                    {"type": "TOOL_RESULT", "content": f"HTTP 429 {huge}"},
+                ],
+            )
+            res_tool = run_subagent_model_hook(
+                json.dumps(
+                    _invoke_payload(
+                        role="Codebase Explorer",
+                        model="flash",
+                        transcript_path=str(t_tool),
+                    )
+                ),
+                home_dir=home,
+            )
+            self.assertEqual(res_tool.returncode, 0)
+            self.assertEqual(json.loads(res_tool.stdout.strip()), {})
+
+    def test_poteto_agent_exempt_even_with_explorer_role_words(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            home = Path(tmp_dir) / "home"
+            _write_global_models(home, "how explorer: pro\n")
+            transcript = _write_transcript(
+                Path(tmp_dir) / "transcript.jsonl",
+                [{"type": "USER_INPUT", "content": "Run /how foo"}],
+            )
+            for role in ("Implement Transcript Miner", "Fix Codebase Explorer"):
+                with self.subTest(role=role):
+                    res = run_subagent_model_hook(
+                        json.dumps(
+                            _invoke_payload(
+                                role=role,
+                                model="flash",
+                                type_name="poteto-agent",
+                                transcript_path=str(transcript),
+                            )
+                        ),
+                        home_dir=home,
+                    )
+                    self.assertEqual(res.returncode, 0)
+                    self.assertEqual(json.loads(res.stdout.strip()), {})
+
+    def test_explicit_hydrogen_denies_flash_while_slug_allows_flash(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            home = root / "home"
+            transcript = _write_transcript(
+                root / "transcript.jsonl",
+                [{"type": "USER_INPUT", "content": "/agystack"}],
+            )
+
+            explicit_cfg = root / "explicit.md"
+            explicit_cfg.write_text(
+                "how explorer: Gemini Hydrogen (XHigh)\n", encoding="utf-8"
+            )
+            res_explicit = run_subagent_model_hook(
+                json.dumps(
+                    _invoke_payload(
+                        role="Codebase Explorer",
+                        model="flash",
+                        transcript_path=str(transcript),
+                    )
+                ),
+                env={"AGYSTACK_MODELS_PATH": str(explicit_cfg)},
+                home_dir=home,
+            )
+            self.assertEqual(res_explicit.returncode, 0)
+            parsed_explicit = json.loads(res_explicit.stdout.strip())
+            self.assertEqual(parsed_explicit.get("decision"), "deny")
+            self.assertIn(
+                'Model="Gemini Hydrogen (XHigh)"', parsed_explicit.get("reason", "")
+            )
+
+            slug_cfg = root / "slug.md"
+            slug_cfg.write_text(
+                "how explorer: gemini-4-hydrogen-high\n", encoding="utf-8"
+            )
+            res_slug = run_subagent_model_hook(
+                json.dumps(
+                    _invoke_payload(
+                        role="Codebase Explorer",
+                        model="flash",
+                        transcript_path=str(transcript),
+                    )
+                ),
+                env={"AGYSTACK_MODELS_PATH": str(slug_cfg)},
+                home_dir=home,
+            )
+            self.assertEqual(res_slug.returncode, 0)
+            self.assertEqual(json.loads(res_slug.stdout.strip()), {})
+
+    def test_claude_normalization_matches_setup_runtime(self):
+        import importlib.util
+
+        hook_spec = importlib.util.spec_from_file_location(
+            "pre_tool_subagent_model", SUBAGENT_MODEL_HOOK_SCRIPT
+        )
+        hook_mod = importlib.util.module_from_spec(hook_spec)
+        hook_spec.loader.exec_module(hook_mod)
+
+        setup_path = REPO_ROOT / "skills" / "setup-agystack" / "scripts" / "setup_runtime.py"
+        setup_spec = importlib.util.spec_from_file_location("setup_runtime", setup_path)
+        setup_mod = importlib.util.module_from_spec(setup_spec)
+        setup_spec.loader.exec_module(setup_mod)
+
+        for model in ("claude-4-6", "claude-haiku-3-5"):
+            with self.subTest(model=model):
+                self.assertIsNone(hook_mod.resolve_invoke_subagent_model(model))
+                self.assertIsNone(setup_mod.resolve_invoke_subagent_model(model))
+
+    def test_session_scope_rejects_hyphenated_commands_and_paths(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            home = root / "home"
+            _write_global_models(home, "how explorer: pro\n")
+            for idx, content in enumerate(
+                ("/how-to", "/loop-engine", "/correct-spelling", "/tmp/how/doc")
+            ):
+                with self.subTest(content=content):
+                    transcript = _write_transcript(
+                        root / f"unrelated_{idx}.jsonl",
+                        [{"type": "USER_INPUT", "content": content}],
+                    )
+                    res = run_subagent_model_hook(
+                        json.dumps(
+                            _invoke_payload(
+                                role="Codebase Explorer",
+                                model="flash",
+                                transcript_path=str(transcript),
+                            )
+                        ),
+                        home_dir=home,
+                    )
+                    self.assertEqual(res.returncode, 0)
+                    self.assertEqual(json.loads(res.stdout.strip()), {})
+
 
 if __name__ == "__main__":
     unittest.main()

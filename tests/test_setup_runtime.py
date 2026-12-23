@@ -1089,6 +1089,30 @@ class TestSetupRuntimeProvisioner(unittest.TestCase):
             self.assertEqual(res_ws["path"], str(ws_plugin_cfg.resolve()))
             self.assertEqual(res_ws["roles"]["how explorer"], ["Gemini Helium (Medium)"])
 
+    def test_parse_model_config_none_cwd_prefers_workspace_plugin_over_global(self):
+        with isolated_home() as tmp_home, tempfile.TemporaryDirectory() as tmp_cwd:
+            global_cfg = tmp_home / ".gemini" / "config" / "plugins" / "agystack" / "agystack-models.md"
+            global_cfg.parent.mkdir(parents=True, exist_ok=True)
+            global_cfg.write_text("how explorer: pro\n", encoding="utf-8")
+
+            cwd_path = Path(tmp_cwd)
+            bare_cfg = cwd_path / "agystack-models.md"
+            bare_cfg.write_text("how explorer: flash\n", encoding="utf-8")
+
+            ws_plugin_cfg = cwd_path / ".agents" / "plugins" / "agystack" / "agystack-models.md"
+            ws_plugin_cfg.parent.mkdir(parents=True, exist_ok=True)
+            ws_plugin_cfg.write_text("how explorer: Gemini Helium (High)\n", encoding="utf-8")
+
+            prev_cwd = Path.cwd()
+            os.chdir(cwd_path)
+            try:
+                res = setup_runtime.parse_model_config(cwd=None)
+            finally:
+                os.chdir(prev_cwd)
+
+            self.assertEqual(res["path"], str(ws_plugin_cfg.resolve()))
+            self.assertEqual(res["roles"]["how explorer"], ["Gemini Helium (High)"])
+
 
 if __name__ == "__main__":
     unittest.main()

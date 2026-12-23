@@ -80,7 +80,7 @@ _CANONICAL_BASE_MODELS = {
 }
 
 _SESSION_SCOPE_RE = re.compile(
-    r"/(?:agystack|poteto-mode|how|why|recall|architect|arena|interrogate|loop|figure-it-out|correct|setup-agystack)\b"
+    r"(?:^|[\s\"'<>])/(?:agystack|poteto-mode|how|why|recall|architect|arena|interrogate|loop|figure-it-out|correct|setup-agystack)(?![\w-])"
     r"|poteto-mode/SKILL\.md"
     r"|skills/(?:how|why|recall)/SKILL\.md"
 )
@@ -90,6 +90,7 @@ _QUOTA_ERROR_RE = re.compile(
 )
 _TOOL_RESULT_TYPES = frozenset({"TOOL_RESULT", "GENERIC", "SYSTEM_MESSAGE"})
 _SCAN_BYTES = 65536
+_MAX_TAIL_BYTES = 512 * 1024
 
 
 def _strip_effort_suffix(model_str: str) -> tuple[str, str | None]:
@@ -111,7 +112,9 @@ def resolve_invoke_subagent_model(raw_entry: str) -> str | None:
     base_model = _CANONICAL_BASE_MODELS.get(base_token)
     if base_model == "gemini-4-helium":
         return f"Gemini Helium ({_EFFORT_DISPLAY_LABELS.get(thought_level or 'medium', 'Medium')})"
-    if base_model in ("gemini-4-neon", "gemini-4-carbon", "gemini-3.1-pro") or base_token.startswith("claude-"):
+    if base_model in ("gemini-4-neon", "gemini-4-carbon", "gemini-3.1-pro") or base_token.startswith(
+        ("claude-opus", "claude-sonnet", "claude-3")
+    ):
         return "pro"
     if base_model in ("gemini-4-hydrogen", "gemini-3.8-flash", "deepseek-v4.1-flash"):
         return "flash"
@@ -196,40 +199,53 @@ def _field_text(val: object) -> str:
 
 def _check_transcript_allows(transcript_path: Path) -> bool:
     """Return True if the hook should allow (skip deny) based on scope or recent 429."""
-    file_size = transcript_path.stat().st_size
     with transcript_path.open("rb") as f:
         head_text = f.read(_SCAN_BYTES).decode("utf-8", errors="replace")
         if not _SESSION_SCOPE_RE.search(head_text):
             return True
 
-        truncated_head = file_size > _SCAN_BYTES
-        if truncated_head:
-            f.seek(file_size - _SCAN_BYTES)
-        else:
-            f.seek(0)
-        tail_lines = f.read(_SCAN_BYTES).decode("utf-8", errors="replace").splitlines()
-        if truncated_head and tail_lines:
-            tail_lines = tail_lines[1:]
+        pos = f.seek(0, os.SEEK_END)
+        min_pos = max(0, pos - _MAX_TAIL_BYTES)
+        carry = b""
+        seen_tool_results = 0
 
-    seen_tool_results = 0
-    for raw_line in reversed(tail_lines):
-        line = raw_line.strip()
-        if not line:
-            continue
-        try:
-            entry = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(entry, dict):
-            continue
-        if entry.get("type") not in _TOOL_RESULT_TYPES and not entry.get("error"):
-            continue
-        text = f"{_field_text(entry.get('content'))} {_field_text(entry.get('error'))}"
-        if _QUOTA_ERROR_RE.search(text):
-            return True
-        seen_tool_results += 1
-        if seen_tool_results >= 3:
-            break
+        while pos > min_pos:
+            read_start = max(min_pos, pos - _SCAN_BYTES)
+            f.seek(read_start)
+            chunk = f.read(pos - read_start)
+            buf = chunk + carry
+            pos = read_start
+
+            lines = buf.split(b"\n")
+            if pos > min_pos:
+                carry = lines[0]
+                complete_lines = lines[1:]
+            else:
+                if pos > 0:
+                    f.seek(pos - 1)
+                    if f.read(1) != b"\n":
+                        lines = lines[1:]
+                carry = b""
+                complete_lines = lines
+
+            for raw_line in reversed(complete_lines):
+                line = raw_line.decode("utf-8", errors="replace").strip()
+                if not line:
+                    continue
+                try:
+                    entry = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if not isinstance(entry, dict):
+                    continue
+                if entry.get("type") not in _TOOL_RESULT_TYPES and not entry.get("error"):
+                    continue
+                text = f"{_field_text(entry.get('content'))} {_field_text(entry.get('error'))}"
+                if _QUOTA_ERROR_RE.search(text):
+                    return True
+                seen_tool_results += 1
+                if seen_tool_results >= 3:
+                    return False
     return False
 
 
@@ -243,7 +259,7 @@ def evaluate_subagent_model(payload: dict) -> dict:
         return {}
 
     type_name = str(args.get("TypeName") or "").strip().lower()
-    if type_name == "browser":
+    if type_name in ("browser", "poteto-agent"):
         return {}
 
     model_lower = str(args.get("Model") or "").strip().lower()
@@ -264,8 +280,6 @@ def evaluate_subagent_model(payload: dict) -> dict:
 
     configured_lower = configured.lower()
     if configured_lower == model_lower:
-        return {}
-    if model_lower == "flash" and (configured_lower == "flash" or "hydrogen" in configured_lower):
         return {}
 
     transcript_raw = (

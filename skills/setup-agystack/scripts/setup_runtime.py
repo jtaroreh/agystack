@@ -625,12 +625,13 @@ def parse_model_config(config_path=None, cwd=None):
         paths = []
         if cwd:
             paths.append(Path(cwd) / ".agents" / "plugins" / "agystack" / "agystack-models.md")
+        else:
+            paths.append(Path(".agents/plugins/agystack/agystack-models.md"))
         paths.extend([
             # 1. Standard: Plugin root (global before repo/relative fallbacks)
             Path.home() / ".gemini" / "config" / "plugins" / "agystack" / "agystack-models.md",
             Path(__file__).resolve().parents[3] / "agystack-models.md",
             Path("agystack-models.md"),
-            Path(".agents/plugins/agystack/agystack-models.md"),
             # 2. Legacy fallback: rules/ subdirectory
             Path.home() / ".gemini" / "config" / "plugins" / "agystack" / "rules" / "agystack-models.md",
             Path(__file__).resolve().parents[3] / "rules" / "agystack-models.md",
