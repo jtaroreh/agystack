@@ -28,6 +28,20 @@
       }
     ]
   },
+  "agystack-subagent-model": {
+    "PreToolUse": [
+      {
+        "matcher": "invoke_subagent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.gemini/config/plugins/agystack/skills/poteto-mode/scripts/hooks/pre_tool_subagent_model.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
   "agystack-formatter": {
     "PostToolUse": [
       {

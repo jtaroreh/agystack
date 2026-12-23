@@ -999,6 +999,120 @@ class TestSetupRuntimeProvisioner(unittest.TestCase):
             "gemini-pro-orchestrator-neon",
         )
 
+    def test_helium_normalization_on_invoke_subagent(self):
+        cases = [
+            ("helium", "Gemini Helium (Medium)"),
+            ("gemini-helium", "Gemini Helium (Medium)"),
+            ("gemini-4-helium", "Gemini Helium (Medium)"),
+            ("gemini-4-helium-low", "Gemini Helium (Low)"),
+            ("gemini-4-helium-medium", "Gemini Helium (Medium)"),
+            ("gemini-4-helium-high", "Gemini Helium (High)"),
+            ("gemini-4-helium-xhigh", "Gemini Helium (XHigh)"),
+            ("Gemini Helium (Low)", "Gemini Helium (Low)"),
+            ("Gemini Helium (Medium)", "Gemini Helium (Medium)"),
+            ("Gemini Helium (High)", "Gemini Helium (High)"),
+            ("Gemini Helium (XHigh)", "Gemini Helium (XHigh)"),
+            ("Gemini Hydrogen (High)", "Gemini Hydrogen (High)"),
+        ]
+        for raw, expected in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(
+                    setup_runtime.normalize_model_for_surface(raw, "invoke_subagent")["resolved"],
+                    expected,
+                )
+
+    def test_is_valid_and_resolve_invoke_subagent_model(self):
+        for valid in (
+            "inherit",
+            "flash_lite",
+            "flash",
+            "pro",
+            "Gemini Helium (Low)",
+            "Gemini Helium (Medium)",
+            "Gemini Helium (High)",
+            "Gemini Helium (XHigh)",
+            "Gemini Hydrogen (Low)",
+            "Gemini Hydrogen (Medium)",
+            "Gemini Hydrogen (High)",
+            "Gemini Hydrogen (XHigh)",
+        ):
+            with self.subTest(valid=valid):
+                self.assertTrue(setup_runtime.is_valid_invoke_subagent_model(valid))
+                self.assertEqual(setup_runtime.resolve_invoke_subagent_model(valid), valid)
+
+        for invalid in (
+            "",
+            "   ",
+            "Gemini Neon (High)",
+            "Gemini Carbon (High)",
+            "Orchestrator (High)",
+            "Gemini Helium (Ultra)",
+            "unknown-model",
+        ):
+            with self.subTest(invalid=invalid):
+                self.assertFalse(setup_runtime.is_valid_invoke_subagent_model(invalid))
+                self.assertIsNone(setup_runtime.resolve_invoke_subagent_model(invalid))
+
+        slug_cases = [
+            ("gemini-4-neon-high", "pro"),
+            ("gemini-4-carbon-medium", "pro"),
+            ("gemini-4-hydrogen-high", "flash"),
+            ("gemini-4-helium-medium", "Gemini Helium (Medium)"),
+            ("gemini-4-argon-high", "inherit"),
+            ("orchestrator", "inherit"),
+            ("flash-lite", "flash_lite"),
+            ("claude-opus-4-6", "pro"),
+        ]
+        for raw, expected in slug_cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(setup_runtime.resolve_invoke_subagent_model(raw), expected)
+
+    def test_parse_model_config_cwd_precedence(self):
+        with isolated_home() as tmp_home, tempfile.TemporaryDirectory() as tmp_cwd:
+            global_cfg = tmp_home / ".gemini" / "config" / "plugins" / "agystack" / "agystack-models.md"
+            global_cfg.parent.mkdir(parents=True, exist_ok=True)
+            global_cfg.write_text("how explorer: pro\n", encoding="utf-8")
+
+            cwd_path = Path(tmp_cwd)
+            bare_cfg = cwd_path / "agystack-models.md"
+            bare_cfg.write_text("how explorer: flash\n", encoding="utf-8")
+
+            res_bare = setup_runtime.parse_model_config(cwd=cwd_path)
+            self.assertEqual(res_bare["path"], str(global_cfg.resolve()))
+            self.assertEqual(res_bare["roles"]["how explorer"], ["pro"])
+
+            ws_plugin_cfg = cwd_path / ".agents" / "plugins" / "agystack" / "agystack-models.md"
+            ws_plugin_cfg.parent.mkdir(parents=True, exist_ok=True)
+            ws_plugin_cfg.write_text("how explorer: Gemini Helium (Medium)\n", encoding="utf-8")
+
+            res_ws = setup_runtime.parse_model_config(cwd=cwd_path)
+            self.assertEqual(res_ws["path"], str(ws_plugin_cfg.resolve()))
+            self.assertEqual(res_ws["roles"]["how explorer"], ["Gemini Helium (Medium)"])
+
+    def test_parse_model_config_none_cwd_prefers_workspace_plugin_over_global(self):
+        with isolated_home() as tmp_home, tempfile.TemporaryDirectory() as tmp_cwd:
+            global_cfg = tmp_home / ".gemini" / "config" / "plugins" / "agystack" / "agystack-models.md"
+            global_cfg.parent.mkdir(parents=True, exist_ok=True)
+            global_cfg.write_text("how explorer: pro\n", encoding="utf-8")
+
+            cwd_path = Path(tmp_cwd)
+            bare_cfg = cwd_path / "agystack-models.md"
+            bare_cfg.write_text("how explorer: flash\n", encoding="utf-8")
+
+            ws_plugin_cfg = cwd_path / ".agents" / "plugins" / "agystack" / "agystack-models.md"
+            ws_plugin_cfg.parent.mkdir(parents=True, exist_ok=True)
+            ws_plugin_cfg.write_text("how explorer: Gemini Helium (High)\n", encoding="utf-8")
+
+            prev_cwd = Path.cwd()
+            os.chdir(cwd_path)
+            try:
+                res = setup_runtime.parse_model_config(cwd=None)
+            finally:
+                os.chdir(prev_cwd)
+
+            self.assertEqual(res["path"], str(ws_plugin_cfg.resolve()))
+            self.assertEqual(res["roles"]["how explorer"], ["Gemini Helium (High)"])
+
 
 if __name__ == "__main__":
     unittest.main()

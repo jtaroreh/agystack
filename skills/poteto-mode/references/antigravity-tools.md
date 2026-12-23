@@ -207,6 +207,7 @@ Per Google Antigravity's model catalog (`https://antigravity.google/docs/models.
 - **Gemini 4 Neon** (`gemini-4-neon-{low,medium,high,xhigh}`, up to 512K context): Flagship reasoning and coding model on paid Google AI Pro, Google AI Ultra, and Gemini Enterprise.
 - **Gemini 4 Carbon** (`gemini-4-carbon-{low,medium,high}`): Frontier reasoning and systems engineering model included on paid Google AI Pro, Google AI Ultra, and Gemini Enterprise.
 - **Gemini 4 Hydrogen** (`gemini-4-hydrogen-{low,medium,high,xhigh}`): Fast default model available on all plans (Free, Plus, Pro, Ultra, Enterprise).
+- **Gemini 4 Helium** (`gemini-4-helium-{low,medium,high,xhigh}`): Explicit `invoke_subagent` model family mapping to `Gemini Helium ({Low,Medium,High,XHigh})` display names (`/cloud-swarm` Vertex AI support is unverified).
 - **Orchestrator** (`gemini-pro-orchestrator`): Model selector mode (Pro, Ultra, Enterprise) pairing a frontier planner (`Gemini 4 Neon`, `Gemini 4 Carbon`, or `Claude Opus 5.5`; Enterprise pairs `Gemini 4 Carbon` High with `Gemini 4 Hydrogen` High) with a faster executor (`Gemini 4 Hydrogen` or `Claude Sonnet 5.5`) inside one conversation.
 - **Claude Opus 5.5 (thinking)** and **Claude Sonnet 5.5 (thinking)**: Partner reasoning models available on non-trial paid plans.
 - **Deprecated models (leaving November 30, 2026)**: `Gemini 3.8 Flash`, `Gemini 4 Argon`, `Claude 4.6`, and `GPT-OSS-120b`. `setup_runtime.py`, `cloud_dispatch.py`, and `cloud_worker.py` retain backward-compatible alias normalization for legacy strings (`gemini-4-argon-*`, `gemini-3.8-flash-*`) so existing configs keep working.
@@ -221,6 +222,7 @@ Because each execution surface enforces its own schema, model identifiers config
 | `pro` / `gemini-4-neon` / `gemini-4-neon-{low,medium,high,xhigh}` | `pro` | `gemini-3.1-pro` / `gemini-4-neon` (suffix stripped) | `gemini-4-neon-high` (or exact suffixed ID) |
 | `gemini-4-carbon` / `gemini-4-carbon-{low,medium,high}` | `pro` | `gemini-4-carbon` (suffix stripped) | `gemini-4-carbon-high` (or exact suffixed ID) |
 | `flash` / `gemini-4-hydrogen` / `gemini-4-hydrogen-{low,medium,high,xhigh}` | `flash` | `gemini-3.8-flash` / `gemini-4-hydrogen` (suffix stripped) | `gemini-4-hydrogen-medium` (or exact suffixed ID) |
+| `gemini-4-helium` / `gemini-4-helium-{low,medium,high,xhigh}` | `Gemini Helium ({Low,Medium,High,XHigh})` | Unverified | Unverified |
 | `gemini-4-argon` / `gemini-4-argon-{low,medium,high}` (legacy; Nov 30, 2026) | `inherit` | `gemini-4-argon` (suffix stripped) | `gemini-4-argon-high` (or exact suffixed ID) |
 | `gemini-3.8-flash` / `gemini-3.8-flash-high` (legacy; Nov 30, 2026) | `flash` | `gemini-3.8-flash` (suffix stripped) | `gemini-3.8-flash-high` |
 | `flash_lite` / `gemini-3.1-flash-lite` | `flash_lite` | `gemini-3.1-flash-lite` | `gemini-3.1-flash-lite` |

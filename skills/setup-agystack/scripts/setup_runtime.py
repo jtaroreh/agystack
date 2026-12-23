@@ -126,6 +126,9 @@ _CANONICAL_BASE_MODELS = {
     "hydrogen": "gemini-4-hydrogen",
     "gemini-hydrogen": "gemini-4-hydrogen",
     "gemini-4-hydrogen": "gemini-4-hydrogen",
+    "helium": "gemini-4-helium",
+    "gemini-helium": "gemini-4-helium",
+    "gemini-4-helium": "gemini-4-helium",
     "flash": "gemini-3.8-flash",
     "gemini": "gemini-3.8-flash",
     "gemini-3.8-flash": "gemini-3.8-flash",
@@ -152,6 +155,41 @@ _CANONICAL_BASE_MODELS = {
 }
 
 
+_UNIVERSAL_INVOKE_SUBAGENT_TIERS = frozenset({"inherit", "flash_lite", "flash", "pro"})
+_EXPLICIT_INVOKE_SUBAGENT_MODEL_RE = re.compile(
+    r"^Gemini (?:Helium|Hydrogen) \((?:Low|Medium|High|XHigh)\)$"
+)
+_EFFORT_DISPLAY_LABELS = {
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "xhigh": "XHigh",
+}
+
+
+def is_explicit_invoke_subagent_model(model_str: str) -> bool:
+    return bool(_EXPLICIT_INVOKE_SUBAGENT_MODEL_RE.fullmatch((model_str or "").strip()))
+
+
+def is_valid_invoke_subagent_model(model_str: str) -> bool:
+    cleaned = (model_str or "").strip()
+    return cleaned in _UNIVERSAL_INVOKE_SUBAGENT_TIERS or is_explicit_invoke_subagent_model(cleaned)
+
+
+def resolve_invoke_subagent_model(raw_entry: str) -> str | None:
+    cleaned = (raw_entry or "").strip()
+    if not cleaned:
+        return None
+    if is_valid_invoke_subagent_model(cleaned):
+        return cleaned
+    base_token, _ = _strip_effort_suffix(cleaned)
+    if base_token in _CANONICAL_BASE_MODELS or base_token.startswith(
+        ("claude-opus", "claude-sonnet", "claude-3")
+    ):
+        return normalize_model_for_surface(cleaned, surface="invoke_subagent")["resolved"]
+    return None
+
+
 def normalize_model_for_surface(
     raw_model: str,
     surface: str = "invoke_subagent",
@@ -163,7 +201,11 @@ def normalize_model_for_surface(
     base_model = _CANONICAL_BASE_MODELS.get(base_token, base_token)
 
     if surface == "invoke_subagent":
-        if base_model in ("gemini-4-neon", "gemini-4-carbon", "gemini-3.1-pro") or base_token.startswith(
+        if is_explicit_invoke_subagent_model(cleaned):
+            resolved = cleaned
+        elif base_model == "gemini-4-helium":
+            resolved = f"Gemini Helium ({_EFFORT_DISPLAY_LABELS.get(thought_level or 'medium', 'Medium')})"
+        elif base_model in ("gemini-4-neon", "gemini-4-carbon", "gemini-3.1-pro") or base_token.startswith(
             ("claude-opus", "claude-sonnet", "claude-3")
         ):
             resolved = "pro"
@@ -576,22 +618,26 @@ def check_artifact_dir(brain_dir=None):
     }
 
 
-def parse_model_config(config_path=None):
+def parse_model_config(config_path=None, cwd=None):
     if config_path:
         paths = [Path(config_path)]
     else:
-        paths = [
-            # 1. Standard: Plugin root
+        paths = []
+        if cwd:
+            paths.append(Path(cwd) / ".agents" / "plugins" / "agystack" / "agystack-models.md")
+        else:
+            paths.append(Path(".agents/plugins/agystack/agystack-models.md"))
+        paths.extend([
+            # 1. Standard: Plugin root (global before repo/relative fallbacks)
             Path.home() / ".gemini" / "config" / "plugins" / "agystack" / "agystack-models.md",
             Path(__file__).resolve().parents[3] / "agystack-models.md",
             Path("agystack-models.md"),
-            Path(".agents/plugins/agystack/agystack-models.md"),
             # 2. Legacy fallback: rules/ subdirectory
             Path.home() / ".gemini" / "config" / "plugins" / "agystack" / "rules" / "agystack-models.md",
             Path(__file__).resolve().parents[3] / "rules" / "agystack-models.md",
             Path("rules/agystack-models.md"),
             Path(".agents/plugins/agystack/rules/agystack-models.md"),
-        ]
+        ])
 
     target = None
     for p in paths:
