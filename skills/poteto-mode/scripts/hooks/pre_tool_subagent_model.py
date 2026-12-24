@@ -125,7 +125,7 @@ def resolve_invoke_subagent_model(raw_entry: str) -> str | None:
         return "flash"
     if base_model == "gemini-3.1-flash-lite":
         return "flash_lite"
-    if base_model == "inherit":
+    if base_model in ("inherit", "gemini-4-argon"):
         return "inherit"
     return None
 
