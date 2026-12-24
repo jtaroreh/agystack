@@ -1336,6 +1336,11 @@ class TestPreToolSubagentModelHook(unittest.TestCase):
             ("Orchestrator (Neon)", "flash", "deny", "Orchestrator (Neon)"),
             ("gemini-4-hydrogen-high", "", "deny", "flash"),
         ]
+        fallback_checks = {
+            "Gemini Neon (High)": ('"pro" or "inherit"', "pro"),
+            "Gemini Carbon (High)": ('"pro" or "inherit"', "pro"),
+            "Orchestrator (Neon)": ('"inherit"', "inherit"),
+        }
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             home = root / "home"
@@ -1361,8 +1366,26 @@ class TestPreToolSubagentModelHook(unittest.TestCase):
                     self.assertEqual(res.returncode, 0)
                     parsed = json.loads(res.stdout.strip())
                     self.assertEqual(parsed.get("decision"), expected_decision)
+                    reason = parsed.get("reason", "")
                     if expected_model is not None:
-                        self.assertIn(f'Model="{expected_model}"', parsed.get("reason", ""))
+                        self.assertIn(f'Model="{expected_model}"', reason)
+                    if configured in fallback_checks:
+                        hint, retry_model = fallback_checks[configured]
+                        self.assertIn(hint, reason)
+                        self.assertIn("if unsupported in your build", reason)
+                        retry_res = run_subagent_model_hook(
+                            json.dumps(
+                                _invoke_payload(
+                                    role="Codebase Explorer",
+                                    model=retry_model,
+                                    transcript_path=str(transcript),
+                                )
+                            ),
+                            env={"AGYSTACK_MODELS_PATH": str(cfg)},
+                            home_dir=home,
+                        )
+                        self.assertEqual(retry_res.returncode, 0)
+                        self.assertEqual(json.loads(retry_res.stdout.strip()), {})
 
     def test_default_flash_ignores_missing_transcript(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
