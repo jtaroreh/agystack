@@ -1513,6 +1513,42 @@ class TestPreToolSubagentModelHook(unittest.TestCase):
                     self.assertEqual(res.returncode, 0)
                     self.assertEqual(json.loads(res.stdout.strip()), {})
 
+    def test_teamwork_types_exempt_even_with_explorer_role_words(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            home = Path(tmp_dir) / "home"
+            _write_global_models(
+                home,
+                "how explorer: pro\nwhy investigators: pro\n",
+            )
+            transcript = _write_transcript(
+                Path(tmp_dir) / "transcript.jsonl",
+                [{"type": "USER_INPUT", "content": "Run /how foo"}],
+            )
+            for type_name in (
+                "teamwork",
+                "teamwork_spec_miner",
+                "teamwork_orchestrator",
+                "teamwork_reviewer",
+            ):
+                for role in ("Codebase Explorer", "Bug Investigator"):
+                    for model in ("", "flash", "gemini-4-hydrogen-tiered-high"):
+                        with self.subTest(
+                            type_name=type_name, role=role, model=model
+                        ):
+                            res = run_subagent_model_hook(
+                                json.dumps(
+                                    _invoke_payload(
+                                        role=role,
+                                        model=model,
+                                        type_name=type_name,
+                                        transcript_path=str(transcript),
+                                    )
+                                ),
+                                home_dir=home,
+                            )
+                            self.assertEqual(res.returncode, 0)
+                            self.assertEqual(json.loads(res.stdout.strip()), {})
+
     def test_explicit_hydrogen_denies_flash_while_slug_allows_flash(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)

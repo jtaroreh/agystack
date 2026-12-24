@@ -277,7 +277,7 @@ def evaluate_subagent_model(payload: dict) -> dict:
         return {}
 
     type_name = str(args.get("TypeName") or "").strip().lower()
-    if type_name in ("browser", "poteto-agent"):
+    if type_name in ("browser", "poteto-agent", "teamwork") or type_name.startswith("teamwork_"):
         return {}
 
     model_lower = str(args.get("Model") or "").strip().lower()
