@@ -29,8 +29,13 @@ ROLE_ROUTING_TABLE = (
 )
 
 _UNIVERSAL_TIERS = frozenset({"inherit", "flash_lite", "flash", "pro"})
+_EXTENDED_DISPLAY_FALLBACKS = (
+    ("Gemini Neon (", '"pro" or "inherit"'),
+    ("Gemini Carbon (", '"pro" or "inherit"'),
+    ("Orchestrator (", '"inherit"'),
+)
 _EXPLICIT_MODEL_RE = re.compile(
-    r"^Gemini (?:Helium|Hydrogen) \((?:Low|Medium|High|XHigh)\)$"
+    r"^(?:Gemini (?:(?:Helium|Hydrogen|Neon) \((?:Low|Medium|High|XHigh)\)|Carbon \((?:Low|Medium|High)\))|Orchestrator \((?:Neon|Carbon)\))$"
 )
 _EFFORT_DISPLAY_LABELS = {
     "low": "Low",
@@ -120,7 +125,7 @@ def resolve_invoke_subagent_model(raw_entry: str) -> str | None:
         return "flash"
     if base_model == "gemini-3.1-flash-lite":
         return "flash_lite"
-    if base_model == "inherit":
+    if base_model in ("inherit", "gemini-4-argon"):
         return "inherit"
     return None
 
@@ -249,6 +254,19 @@ def _check_transcript_allows(transcript_path: Path) -> bool:
     return False
 
 
+def _format_deny_reason(role_key: str, configured: str) -> str:
+    for prefix, fallback in _EXTENDED_DISPLAY_FALLBACKS:
+        if configured.startswith(prefix):
+            return (
+                f'agystack-models.md configures "{role_key}" as "{configured}". '
+                f'Retry with Model="{configured}" (or {fallback} if unsupported in your build or on HTTP 429).'
+            )
+    return (
+        f'agystack-models.md configures "{role_key}" as "{configured}". '
+        f'Retry with Model="{configured}" (or "inherit" on HTTP 429).'
+    )
+
+
 def evaluate_subagent_model(payload: dict) -> dict:
     tool_call = payload.get("toolCall") or payload.get("tool_call") or {}
     if not isinstance(tool_call, dict) or tool_call.get("name") != "invoke_subagent":
@@ -259,7 +277,7 @@ def evaluate_subagent_model(payload: dict) -> dict:
         return {}
 
     type_name = str(args.get("TypeName") or "").strip().lower()
-    if type_name in ("browser", "poteto-agent"):
+    if type_name in ("browser", "poteto-agent", "teamwork") or type_name.startswith("teamwork_"):
         return {}
 
     model_lower = str(args.get("Model") or "").strip().lower()
@@ -295,10 +313,7 @@ def evaluate_subagent_model(payload: dict) -> dict:
 
     return {
         "decision": "deny",
-        "reason": (
-            f'agystack-models.md configures "{role_key}" as "{configured}". '
-            f'Retry with Model="{configured}" (or "inherit" on HTTP 429).'
-        ),
+        "reason": _format_deny_reason(role_key, configured),
     }
 
 

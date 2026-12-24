@@ -1035,6 +1035,15 @@ class TestSetupRuntimeProvisioner(unittest.TestCase):
             "Gemini Hydrogen (Medium)",
             "Gemini Hydrogen (High)",
             "Gemini Hydrogen (XHigh)",
+            "Gemini Neon (Low)",
+            "Gemini Neon (Medium)",
+            "Gemini Neon (High)",
+            "Gemini Neon (XHigh)",
+            "Gemini Carbon (Low)",
+            "Gemini Carbon (Medium)",
+            "Gemini Carbon (High)",
+            "Orchestrator (Neon)",
+            "Orchestrator (Carbon)",
         ):
             with self.subTest(valid=valid):
                 self.assertTrue(setup_runtime.is_valid_invoke_subagent_model(valid))
@@ -1043,9 +1052,10 @@ class TestSetupRuntimeProvisioner(unittest.TestCase):
         for invalid in (
             "",
             "   ",
-            "Gemini Neon (High)",
-            "Gemini Carbon (High)",
             "Orchestrator (High)",
+            "Gemini Carbon (XHigh)",
+            "Gemini Neon (Ultra)",
+            "Orchestrator (Hydrogen)",
             "Gemini Helium (Ultra)",
             "unknown-model",
         ):

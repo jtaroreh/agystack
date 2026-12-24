@@ -1331,9 +1331,16 @@ class TestPreToolSubagentModelHook(unittest.TestCase):
         cases = [
             ("gemini-4-helium-medium", "flash", "deny", "Gemini Helium (Medium)"),
             ("gemini-4-neon-high", "flash", "deny", "pro"),
-            ("Gemini Neon (High)", "flash", None, None),
+            ("Gemini Neon (High)", "flash", "deny", "Gemini Neon (High)"),
+            ("Gemini Carbon (High)", "flash", "deny", "Gemini Carbon (High)"),
+            ("Orchestrator (Neon)", "flash", "deny", "Orchestrator (Neon)"),
             ("gemini-4-hydrogen-high", "", "deny", "flash"),
         ]
+        fallback_checks = {
+            "Gemini Neon (High)": ('"pro" or "inherit"', "pro"),
+            "Gemini Carbon (High)": ('"pro" or "inherit"', "pro"),
+            "Orchestrator (Neon)": ('"inherit"', "inherit"),
+        }
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             home = root / "home"
@@ -1359,8 +1366,26 @@ class TestPreToolSubagentModelHook(unittest.TestCase):
                     self.assertEqual(res.returncode, 0)
                     parsed = json.loads(res.stdout.strip())
                     self.assertEqual(parsed.get("decision"), expected_decision)
+                    reason = parsed.get("reason", "")
                     if expected_model is not None:
-                        self.assertIn(f'Model="{expected_model}"', parsed.get("reason", ""))
+                        self.assertIn(f'Model="{expected_model}"', reason)
+                    if configured in fallback_checks:
+                        hint, retry_model = fallback_checks[configured]
+                        self.assertIn(hint, reason)
+                        self.assertIn("if unsupported in your build", reason)
+                        retry_res = run_subagent_model_hook(
+                            json.dumps(
+                                _invoke_payload(
+                                    role="Codebase Explorer",
+                                    model=retry_model,
+                                    transcript_path=str(transcript),
+                                )
+                            ),
+                            env={"AGYSTACK_MODELS_PATH": str(cfg)},
+                            home_dir=home,
+                        )
+                        self.assertEqual(retry_res.returncode, 0)
+                        self.assertEqual(json.loads(retry_res.stdout.strip()), {})
 
     def test_default_flash_ignores_missing_transcript(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -1488,6 +1513,42 @@ class TestPreToolSubagentModelHook(unittest.TestCase):
                     self.assertEqual(res.returncode, 0)
                     self.assertEqual(json.loads(res.stdout.strip()), {})
 
+    def test_teamwork_types_exempt_even_with_explorer_role_words(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            home = Path(tmp_dir) / "home"
+            _write_global_models(
+                home,
+                "how explorer: pro\nwhy investigators: pro\n",
+            )
+            transcript = _write_transcript(
+                Path(tmp_dir) / "transcript.jsonl",
+                [{"type": "USER_INPUT", "content": "Run /how foo"}],
+            )
+            for type_name in (
+                "teamwork",
+                "teamwork_spec_miner",
+                "teamwork_orchestrator",
+                "teamwork_reviewer",
+            ):
+                for role in ("Codebase Explorer", "Bug Investigator"):
+                    for model in ("", "flash", "gemini-4-hydrogen-tiered-high"):
+                        with self.subTest(
+                            type_name=type_name, role=role, model=model
+                        ):
+                            res = run_subagent_model_hook(
+                                json.dumps(
+                                    _invoke_payload(
+                                        role=role,
+                                        model=model,
+                                        type_name=type_name,
+                                        transcript_path=str(transcript),
+                                    )
+                                ),
+                                home_dir=home,
+                            )
+                            self.assertEqual(res.returncode, 0)
+                            self.assertEqual(json.loads(res.stdout.strip()), {})
+
     def test_explicit_hydrogen_denies_flash_while_slug_allows_flash(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
@@ -1555,6 +1616,73 @@ class TestPreToolSubagentModelHook(unittest.TestCase):
             with self.subTest(model=model):
                 self.assertIsNone(hook_mod.resolve_invoke_subagent_model(model))
                 self.assertIsNone(setup_mod.resolve_invoke_subagent_model(model))
+
+    def test_model_resolution_parity_with_setup_runtime(self):
+        import importlib.util
+
+        hook_spec = importlib.util.spec_from_file_location(
+            "pre_tool_subagent_model", SUBAGENT_MODEL_HOOK_SCRIPT
+        )
+        hook_mod = importlib.util.module_from_spec(hook_spec)
+        hook_spec.loader.exec_module(hook_mod)
+
+        setup_path = REPO_ROOT / "skills" / "setup-agystack" / "scripts" / "setup_runtime.py"
+        setup_spec = importlib.util.spec_from_file_location("setup_runtime", setup_path)
+        setup_mod = importlib.util.module_from_spec(setup_spec)
+        setup_spec.loader.exec_module(setup_mod)
+
+        self.assertEqual(
+            hook_mod._EXPLICIT_MODEL_RE.pattern,
+            setup_mod._EXPLICIT_INVOKE_SUBAGENT_MODEL_RE.pattern,
+        )
+        self.assertEqual(
+            hook_mod.resolve_invoke_subagent_model("gemini-4-argon-high"),
+            "inherit",
+        )
+
+        cases = [
+            "inherit",
+            "flash_lite",
+            "flash",
+            "pro",
+            *(
+                f"Gemini {family} ({level})"
+                for family in ("Helium", "Hydrogen", "Neon")
+                for level in ("Low", "Medium", "High", "XHigh")
+            ),
+            *(f"Gemini Carbon ({level})" for level in ("Low", "Medium", "High")),
+            "Orchestrator (Neon)",
+            "Orchestrator (Carbon)",
+            "gemini-4-neon-high",
+            "gemini-4-neon-xhigh",
+            "gemini-4-carbon-medium",
+            "gemini-4-hydrogen-high",
+            "gemini-4-helium-medium",
+            "gemini-4-argon-high",
+            "orchestrator",
+            "gemini-pro-orchestrator-neon",
+            "gemini-pro-orchestrator-carbon",
+            "flash-lite",
+            "claude-opus-4-6",
+            "",
+            "   ",
+            "Gemini Carbon (XHigh)",
+            "Gemini Neon (Ultra)",
+            "Gemini Helium (Ultra)",
+            "Orchestrator (High)",
+            "Orchestrator (Hydrogen)",
+            "gemini neon (high)",
+            "orchestrator (neon)",
+            "unknown-model",
+            "claude-4-6",
+            "claude-haiku-3-5",
+        ]
+        for model in cases:
+            with self.subTest(model=model):
+                self.assertEqual(
+                    hook_mod.resolve_invoke_subagent_model(model),
+                    setup_mod.resolve_invoke_subagent_model(model),
+                )
 
     def test_session_scope_rejects_hyphenated_commands_and_paths(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
