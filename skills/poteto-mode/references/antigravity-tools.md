@@ -228,6 +228,8 @@ Because each execution surface enforces its own schema, model identifiers config
 | `flash_lite` / `gemini-3.1-flash-lite` | `flash_lite` | `gemini-3.1-flash-lite` | `gemini-3.1-flash-lite` |
 | `orchestrator` / `gemini-pro-orchestrator*` | `inherit` | Active parent base model or default | `gemini-pro-orchestrator-g1-pro` (or exact ID) |
 
+Explicit `invoke_subagent` display names (`Gemini {Helium,Hydrogen,Neon} ({Low,Medium,High,XHigh})`, `Gemini Carbon ({Low,Medium,High})`, and `Orchestrator ({Neon,Carbon})`) pass through verbatim when written directly in `agystack-models.md`. Except for `gemini-4-helium-*` (which maps to `Gemini Helium (...)`), slug entries stay on universal tiers (`pro`, `inherit`, `flash`, `flash_lite`) for cross-build compatibility. Because Neon, Carbon, and Orchestrator display names are build-dependent (and Carbon and Orchestrator execution remains unverified in live transcripts), `pre_tool_subagent_model.py` appends a universal fallback tier (`"pro"` or `"inherit"`) when denying for those labels.
+
 ### Quota / Single-Tier Fallback
 
 If an account only has access to a single model tier (such as Gemini 4 Hydrogen) or encounters HTTP 429 `RESOURCE_EXHAUSTED` when spawning a `pro` or `flash` subagent via `invoke_subagent`, fall back immediately to `Model: "inherit"` so all subagents and multi-reviewer panel slots complete on the active session model without dropping coverage.
