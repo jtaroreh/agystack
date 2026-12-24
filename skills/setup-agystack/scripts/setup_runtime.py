@@ -157,7 +157,7 @@ _CANONICAL_BASE_MODELS = {
 
 _UNIVERSAL_INVOKE_SUBAGENT_TIERS = frozenset({"inherit", "flash_lite", "flash", "pro"})
 _EXPLICIT_INVOKE_SUBAGENT_MODEL_RE = re.compile(
-    r"^Gemini (?:Helium|Hydrogen) \((?:Low|Medium|High|XHigh)\)$"
+    r"^(?:Gemini (?:(?:Helium|Hydrogen|Neon) \((?:Low|Medium|High|XHigh)\)|Carbon \((?:Low|Medium|High)\))|Orchestrator \((?:Neon|Carbon)\))$"
 )
 _EFFORT_DISPLAY_LABELS = {
     "low": "Low",

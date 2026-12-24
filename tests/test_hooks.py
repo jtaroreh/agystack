@@ -1331,7 +1331,9 @@ class TestPreToolSubagentModelHook(unittest.TestCase):
         cases = [
             ("gemini-4-helium-medium", "flash", "deny", "Gemini Helium (Medium)"),
             ("gemini-4-neon-high", "flash", "deny", "pro"),
-            ("Gemini Neon (High)", "flash", None, None),
+            ("Gemini Neon (High)", "flash", "deny", "Gemini Neon (High)"),
+            ("Gemini Carbon (High)", "flash", "deny", "Gemini Carbon (High)"),
+            ("Orchestrator (Neon)", "flash", "deny", "Orchestrator (Neon)"),
             ("gemini-4-hydrogen-high", "", "deny", "flash"),
         ]
         with tempfile.TemporaryDirectory() as tmp_dir:
